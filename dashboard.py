@@ -83,6 +83,8 @@ table.input button.remove:hover { background:#FEF4F3; color:#9B2C22; }
 .axisline { border-top:1px solid var(--line); margin-top:2px; }
 ::placeholder { color:#BFC7D2; }
 @media (max-width:620px) {
+  table { font-size:11.5px; }
+  th, td { padding:5px 4px; }
   .grow { grid-template-columns:70px 1fr; gap:6px; }
   .grow.value { grid-template-columns:70px 1fr 48px; }
   .glabel { font-size:11px; }
