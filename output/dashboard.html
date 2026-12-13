@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CPU Scheduling Simulator - Dashboard</title>
+<title>CPU Scheduling Simulator</title>
 <style>
 :root { --ink:#1F2937; --muted:#6B7280; --line:#E5E7EB; --bg:#F4F6F9; --card:#FFFFFF; --accent:#3B6FB6; }
 * { box-sizing: border-box; }
@@ -12,27 +12,57 @@ body { margin:0; background:var(--bg); color:var(--ink); font-size:15px; line-he
 .wrap { width:min(1080px,94vw); margin:0 auto; }
 header { background:linear-gradient(120deg,#1F2937 0%,#2C4A6E 100%); color:#FFF; padding:28px 0 24px; }
 header h1 { margin:0 0 6px; font-size:26px; }
-header .sub { margin:0; color:#C7D2E0; }
-header .meta { margin:10px 0 0; color:#9FB0C4; font-size:12.5px; }
+header .sub { margin:0; color:#C7D2E0; max-width:820px; }
 main { padding:10px 0 30px; }
-h2 { font-size:21px; margin:34px 0 4px; }
-h3 { margin:0 0 14px; font-size:16px; }
-h3 small { font-weight:400; color:var(--muted); font-size:13px; }
-h3.second { margin-top:20px; }
-.desc { color:var(--muted); margin:0 0 16px; max-width:780px; }
+h2 { font-size:20px; margin:0 0 4px; }
+h3 { margin:18px 0 10px; font-size:15px; }
+.desc { color:var(--muted); margin:6px 0 14px; max-width:820px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px;
         margin-top:14px; box-shadow:0 1px 2px rgba(16,24,40,0.04); }
-.chart { width:100%; height:auto; display:block; }
-.grid { stroke:#E9EDF2; stroke-width:1; }
-.axis { stroke:#C9D1DA; stroke-width:1; }
-.tick { fill:#6B7280; font-size:12px; }
-.value { fill:#374151; font-size:12px; font-weight:600; }
+.card.warning { border-color:#F2C1BC; background:#FEF4F3; }
+.card.warning h2 { color:#9B2C22; }
+.card.warning ul { margin:0 0 10px; padding-left:22px; }
+.card.warning li { margin:3px 0; }
+.card.empty { border-style:dashed; background:#FBFCFE; }
+header .meta { margin:10px 0 0; color:#9FB0C4; font-size:12.5px; }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 14px; }
+.controls .field { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted);
+                   background:#F7F9FC; border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+.controls .field input { width:64px; font:inherit; font-size:14px; color:var(--ink); text-align:center;
+                         border:1px solid var(--line); border-radius:6px; padding:4px 6px; background:#FFF; }
+.controls .spacer { flex:1 1 auto; }
+button { font:inherit; font-size:14px; cursor:pointer; border-radius:8px; padding:7px 13px;
+         border:1px solid var(--line); background:#FFF; color:var(--ink); }
+button:hover { border-color:#C7D2E0; background:#F7F9FC; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#FFF; font-weight:600; }
+button.primary:hover { background:#2F5E9E; border-color:#2F5E9E; }
 table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
 th, td { padding:6px 7px; text-align:right; border-bottom:1px solid var(--line); }
 th:first-child, td:first-child { text-align:left; }
 thead th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.3px; }
 tfoot td { font-weight:700; border-bottom:none; }
 .tablewrap { overflow-x:auto; }
+table.input { font-size:14px; }
+table.input td { padding:4px 6px; }
+table.input th { text-align:left; }
+table.input th:nth-child(1) { width:34px; }
+table.input th:nth-child(2) { width:34%; }
+table.input th:nth-child(3) { width:22%; }
+table.input th:nth-child(4) { width:22%; }
+table.input th:nth-child(5) { width:44px; }
+table.input td.idx { color:var(--muted); font-size:13px; }
+table.input input { width:100%; font:inherit; font-size:14px; color:var(--ink); border:1px solid var(--line);
+                    border-radius:6px; padding:6px 8px; background:#FFF; font-variant-numeric:tabular-nums; }
+table.input input:focus { outline:2px solid #BBD0EA; border-color:var(--accent); }
+table.input button.remove { border:none; background:none; color:var(--muted); font-size:18px; line-height:1;
+                            padding:2px 8px; border-radius:6px; }
+table.input button.remove:hover { background:#FEF4F3; color:#9B2C22; }
+.chartwrap { overflow-x:auto; }
+.chart { width:100%; min-width:520px; height:auto; display:block; }
+.grid { stroke:#E9EDF2; stroke-width:1; }
+.axis { stroke:#C9D1DA; stroke-width:1; }
+.tick { fill:#6B7280; font-size:12px; }
+.value { fill:#374151; font-size:12px; font-weight:600; }
 .grow { display:grid; grid-template-columns:150px 1fr; align-items:center; gap:10px; margin-bottom:8px; }
 .glabel { font-size:13px; color:var(--muted); text-align:right; }
 .track { position:relative; height:34px; background:#F8FAFC; border-radius:6px; }
@@ -42,17 +72,670 @@ tfoot td { font-weight:700; border-bottom:none; }
 .ticks { position:relative; height:18px; }
 .tickmark { position:absolute; font-size:11px; color:var(--muted); transform:translateX(-50%); }
 .axisline { border-top:1px solid var(--line); margin-top:2px; }
-footer { padding:20px 0 36px; color:var(--muted); font-size:12.5px; }
+::placeholder { color:#BFC7D2; }
+@media (max-width: 620px) {
+  .grow { grid-template-columns:46px 1fr; gap:6px; }
+  .glabel { font-size:11px; }
+  .card { padding:16px 14px; }
+}
+footer { padding:16px 0 36px; color:var(--muted); font-size:12.5px; }
 </style>
 </head>
 <body>
 <header><div class="wrap">
 <h1>CPU Scheduling Simulator</h1>
-<p class="sub">FCFS, SJN and Round Robin on the same processes, compared by waiting time and turnaround time</p>
-<p class="meta">Operating Systems course project &middot; generated 13 December 2026, 20:59</p>
+<p class="sub">FCFS, SJN and Round Robin on your own processes, compared by waiting time and turnaround time.
+Type the processes below and everything is calculated in this page.</p>
+<p class="meta">Operating Systems course project &middot; project 2: process scheduling</p>
 </div></header>
-<main class="wrap"><section><h2>Example A - all processes arrive together</h2><p class="desc">Five processes released at time 0. There is no idle time, so the only difference between the algorithms is the order they run in.</p><div class="card"><h3>Workload</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>8</td></tr><tr><td>P2</td><td>0</td><td>4</td></tr><tr><td>P3</td><td>0</td><td>9</td></tr><tr><td>P4</td><td>0</td><td>5</td></tr><tr><td>P5</td><td>0</td><td>2</td></tr></tbody><tfoot><tr><td>total CPU time</td><td></td><td>28</td></tr></tfoot></table></div></div><div class="card"><h3>Average waiting and turnaround time <small>(the comparison the project asks for)</small></h3><svg viewBox="0 0 720 300" class="chart" role="img"><line x1="54" y1="242.0" x2="704" y2="242.0" class="grid"/><text x="46" y="246.0" class="tick" text-anchor="end">0</text><line x1="54" y1="188.0" x2="704" y2="188.0" class="grid"/><text x="46" y="192.0" class="tick" text-anchor="end">6</text><line x1="54" y1="134.0" x2="704" y2="134.0" class="grid"/><text x="46" y="138.0" class="tick" text-anchor="end">12</text><line x1="54" y1="80.0" x2="704" y2="80.0" class="grid"/><text x="46" y="84.0" class="tick" text-anchor="end">18</text><line x1="54" y1="26.0" x2="704" y2="26.0" class="grid"/><text x="46" y="30.0" class="tick" text-anchor="end">24</text><rect x="98.3" y="121.4" width="64.0" height="120.6" rx="3" fill="#3B6FB6"/><text x="130.3" y="115.4" class="value" text-anchor="middle">13.40</text><rect x="162.3" y="71.0" width="64.0" height="171.0" rx="3" fill="#E08A3C"/><text x="194.3" y="65.0" class="value" text-anchor="middle">19.00</text><text x="162.3" y="264" class="tick" text-anchor="middle">FCFS</text><rect x="315.0" y="173.6" width="64.0" height="68.4" rx="3" fill="#3B6FB6"/><text x="347.0" y="167.6" class="value" text-anchor="middle">7.60</text><rect x="379.0" y="123.2" width="64.0" height="118.8" rx="3" fill="#E08A3C"/><text x="411.0" y="117.2" class="value" text-anchor="middle">13.20</text><text x="379.0" y="264" class="tick" text-anchor="middle">SJN</text><rect x="531.7" y="98.0" width="64.0" height="144.0" rx="3" fill="#3B6FB6"/><text x="563.7" y="92.0" class="value" text-anchor="middle">16.00</text><rect x="595.7" y="47.6" width="64.0" height="194.4" rx="3" fill="#E08A3C"/><text x="627.7" y="41.6" class="value" text-anchor="middle">21.60</text><text x="595.7" y="264" class="tick" text-anchor="middle">RR (q=3)</text><line x1="54" y1="242" x2="704" y2="242" class="axis"/><rect x="54" y="276" width="12" height="12" rx="2" fill="#3B6FB6"/><text x="72" y="286" class="tick">Average waiting time</text><rect x="264" y="276" width="12" height="12" rx="2" fill="#E08A3C"/><text x="282" y="286" class="tick">Average turnaround time</text></svg></div><div class="card"><h3>Summary</h3><div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Average waiting</th><th>Average turnaround</th><th>Average response</th><th>CPU utilization</th></tr></thead><tbody><tr><td>FCFS</td><td>13.40</td><td>19.00</td><td>13.40</td><td>100.0%</td></tr><tr><td>SJN</td><td>7.60</td><td>13.20</td><td>7.60</td><td>100.0%</td></tr><tr><td>RR (q=3)</td><td>16.00</td><td>21.60</td><td>6.00</td><td>100.0%</td></tr></tbody></table></div></div><div class="card"><h3>FCFS &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:28.5714%;background:#3B6FB6" title="P1: 0 to 8">P1</div><div class="seg" style="left:28.5714%;width:14.2857%;background:#E08A3C" title="P2: 8 to 12">P2</div><div class="seg" style="left:42.8571%;width:32.1429%;background:#4E9E5A" title="P3: 12 to 21">P3</div><div class="seg" style="left:75.0000%;width:17.8571%;background:#C0504D" title="P4: 21 to 26">P4</div><div class="seg" style="left:92.8571%;width:7.1429%;background:#8064A2" title="P5: 26 to 28">P5</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:7.1429%">2</div><div class="tickmark" style="left:14.2857%">4</div><div class="tickmark" style="left:21.4286%">6</div><div class="tickmark" style="left:28.5714%">8</div><div class="tickmark" style="left:35.7143%">10</div><div class="tickmark" style="left:42.8571%">12</div><div class="tickmark" style="left:50.0000%">14</div><div class="tickmark" style="left:57.1429%">16</div><div class="tickmark" style="left:64.2857%">18</div><div class="tickmark" style="left:71.4286%">20</div><div class="tickmark" style="left:78.5714%">22</div><div class="tickmark" style="left:85.7143%">24</div><div class="tickmark" style="left:92.8571%">26</div><div class="tickmark" style="left:100.0000%">28</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>8</td><td>0</td><td>8</td><td>8</td><td>0</td><td>0</td></tr><tr><td>P2</td><td>0</td><td>4</td><td>8</td><td>12</td><td>12</td><td>8</td><td>8</td></tr><tr><td>P3</td><td>0</td><td>9</td><td>12</td><td>21</td><td>21</td><td>12</td><td>12</td></tr><tr><td>P4</td><td>0</td><td>5</td><td>21</td><td>26</td><td>26</td><td>21</td><td>21</td></tr><tr><td>P5</td><td>0</td><td>2</td><td>26</td><td>28</td><td>28</td><td>26</td><td>26</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>19.00</td><td>13.40</td><td>13.40</td></tr></tfoot></table></div></div><div class="card"><h3>SJN &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:7.1429%;background:#8064A2" title="P5: 0 to 2">P5</div><div class="seg" style="left:7.1429%;width:14.2857%;background:#E08A3C" title="P2: 2 to 6">P2</div><div class="seg" style="left:21.4286%;width:17.8571%;background:#C0504D" title="P4: 6 to 11">P4</div><div class="seg" style="left:39.2857%;width:28.5714%;background:#3B6FB6" title="P1: 11 to 19">P1</div><div class="seg" style="left:67.8571%;width:32.1429%;background:#4E9E5A" title="P3: 19 to 28">P3</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:7.1429%">2</div><div class="tickmark" style="left:14.2857%">4</div><div class="tickmark" style="left:21.4286%">6</div><div class="tickmark" style="left:28.5714%">8</div><div class="tickmark" style="left:35.7143%">10</div><div class="tickmark" style="left:42.8571%">12</div><div class="tickmark" style="left:50.0000%">14</div><div class="tickmark" style="left:57.1429%">16</div><div class="tickmark" style="left:64.2857%">18</div><div class="tickmark" style="left:71.4286%">20</div><div class="tickmark" style="left:78.5714%">22</div><div class="tickmark" style="left:85.7143%">24</div><div class="tickmark" style="left:92.8571%">26</div><div class="tickmark" style="left:100.0000%">28</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>8</td><td>11</td><td>19</td><td>19</td><td>11</td><td>11</td></tr><tr><td>P2</td><td>0</td><td>4</td><td>2</td><td>6</td><td>6</td><td>2</td><td>2</td></tr><tr><td>P3</td><td>0</td><td>9</td><td>19</td><td>28</td><td>28</td><td>19</td><td>19</td></tr><tr><td>P4</td><td>0</td><td>5</td><td>6</td><td>11</td><td>11</td><td>6</td><td>6</td></tr><tr><td>P5</td><td>0</td><td>2</td><td>0</td><td>2</td><td>2</td><td>0</td><td>0</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>13.20</td><td>7.60</td><td>7.60</td></tr></tfoot></table></div></div><div class="card"><h3>RR (q=3) &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:10.7143%;background:#3B6FB6" title="P1: 0 to 3">P1</div><div class="seg" style="left:10.7143%;width:10.7143%;background:#E08A3C" title="P2: 3 to 6">P2</div><div class="seg" style="left:21.4286%;width:10.7143%;background:#4E9E5A" title="P3: 6 to 9">P3</div><div class="seg" style="left:32.1429%;width:10.7143%;background:#C0504D" title="P4: 9 to 12">P4</div><div class="seg" style="left:42.8571%;width:7.1429%;background:#8064A2" title="P5: 12 to 14">P5</div><div class="seg" style="left:50.0000%;width:10.7143%;background:#3B6FB6" title="P1: 14 to 17">P1</div><div class="seg" style="left:60.7143%;width:3.5714%;background:#E08A3C" title="P2: 17 to 18"></div><div class="seg" style="left:64.2857%;width:10.7143%;background:#4E9E5A" title="P3: 18 to 21">P3</div><div class="seg" style="left:75.0000%;width:7.1429%;background:#C0504D" title="P4: 21 to 23">P4</div><div class="seg" style="left:82.1429%;width:7.1429%;background:#3B6FB6" title="P1: 23 to 25">P1</div><div class="seg" style="left:89.2857%;width:10.7143%;background:#4E9E5A" title="P3: 25 to 28">P3</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:7.1429%">2</div><div class="tickmark" style="left:14.2857%">4</div><div class="tickmark" style="left:21.4286%">6</div><div class="tickmark" style="left:28.5714%">8</div><div class="tickmark" style="left:35.7143%">10</div><div class="tickmark" style="left:42.8571%">12</div><div class="tickmark" style="left:50.0000%">14</div><div class="tickmark" style="left:57.1429%">16</div><div class="tickmark" style="left:64.2857%">18</div><div class="tickmark" style="left:71.4286%">20</div><div class="tickmark" style="left:78.5714%">22</div><div class="tickmark" style="left:85.7143%">24</div><div class="tickmark" style="left:92.8571%">26</div><div class="tickmark" style="left:100.0000%">28</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>8</td><td>0</td><td>25</td><td>25</td><td>17</td><td>0</td></tr><tr><td>P2</td><td>0</td><td>4</td><td>3</td><td>18</td><td>18</td><td>14</td><td>3</td></tr><tr><td>P3</td><td>0</td><td>9</td><td>6</td><td>28</td><td>28</td><td>19</td><td>6</td></tr><tr><td>P4</td><td>0</td><td>5</td><td>9</td><td>23</td><td>23</td><td>18</td><td>9</td></tr><tr><td>P5</td><td>0</td><td>2</td><td>12</td><td>14</td><td>14</td><td>12</td><td>12</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>21.60</td><td>16.00</td><td>6.00</td></tr></tfoot></table></div></div></section><section><h2>Example B - staggered arrivals</h2><p class="desc">Five processes that arrive at different times, so the ready queue grows while the simulation runs and the algorithms see different sets of ready processes.</p><div class="card"><h3>Workload</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>7</td></tr><tr><td>P2</td><td>2</td><td>4</td></tr><tr><td>P3</td><td>4</td><td>1</td></tr><tr><td>P4</td><td>5</td><td>4</td></tr><tr><td>P5</td><td>8</td><td>3</td></tr></tbody><tfoot><tr><td>total CPU time</td><td></td><td>19</td></tr></tfoot></table></div></div><div class="card"><h3>Average waiting and turnaround time <small>(the comparison the project asks for)</small></h3><svg viewBox="0 0 720 300" class="chart" role="img"><line x1="54" y1="242.0" x2="704" y2="242.0" class="grid"/><text x="46" y="246.0" class="tick" text-anchor="end">0</text><line x1="54" y1="188.0" x2="704" y2="188.0" class="grid"/><text x="46" y="192.0" class="tick" text-anchor="end">4</text><line x1="54" y1="134.0" x2="704" y2="134.0" class="grid"/><text x="46" y="138.0" class="tick" text-anchor="end">8</text><line x1="54" y1="80.0" x2="704" y2="80.0" class="grid"/><text x="46" y="84.0" class="tick" text-anchor="end">12</text><line x1="54" y1="26.0" x2="704" y2="26.0" class="grid"/><text x="46" y="30.0" class="tick" text-anchor="end">16</text><rect x="98.3" y="169.1" width="64.0" height="72.9" rx="3" fill="#3B6FB6"/><text x="130.3" y="163.1" class="value" text-anchor="middle">5.40</text><rect x="162.3" y="117.8" width="64.0" height="124.2" rx="3" fill="#E08A3C"/><text x="194.3" y="111.8" class="value" text-anchor="middle">9.20</text><text x="162.3" y="264" class="tick" text-anchor="middle">FCFS</text><rect x="315.0" y="182.6" width="64.0" height="59.4" rx="3" fill="#3B6FB6"/><text x="347.0" y="176.6" class="value" text-anchor="middle">4.40</text><rect x="379.0" y="131.3" width="64.0" height="110.7" rx="3" fill="#E08A3C"/><text x="411.0" y="125.3" class="value" text-anchor="middle">8.20</text><text x="379.0" y="264" class="tick" text-anchor="middle">SJN</text><rect x="531.7" y="134.0" width="64.0" height="108.0" rx="3" fill="#3B6FB6"/><text x="563.7" y="128.0" class="value" text-anchor="middle">8.00</text><rect x="595.7" y="82.7" width="64.0" height="159.3" rx="3" fill="#E08A3C"/><text x="627.7" y="76.7" class="value" text-anchor="middle">11.80</text><text x="595.7" y="264" class="tick" text-anchor="middle">RR (q=3)</text><line x1="54" y1="242" x2="704" y2="242" class="axis"/><rect x="54" y="276" width="12" height="12" rx="2" fill="#3B6FB6"/><text x="72" y="286" class="tick">Average waiting time</text><rect x="264" y="276" width="12" height="12" rx="2" fill="#E08A3C"/><text x="282" y="286" class="tick">Average turnaround time</text></svg></div><div class="card"><h3>Summary</h3><div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Average waiting</th><th>Average turnaround</th><th>Average response</th><th>CPU utilization</th></tr></thead><tbody><tr><td>FCFS</td><td>5.40</td><td>9.20</td><td>5.40</td><td>100.0%</td></tr><tr><td>SJN</td><td>4.40</td><td>8.20</td><td>4.40</td><td>100.0%</td></tr><tr><td>RR (q=3)</td><td>8.00</td><td>11.80</td><td>3.40</td><td>100.0%</td></tr></tbody></table></div></div><div class="card"><h3>FCFS &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:36.8421%;background:#3B6FB6" title="P1: 0 to 7">P1</div><div class="seg" style="left:36.8421%;width:21.0526%;background:#E08A3C" title="P2: 7 to 11">P2</div><div class="seg" style="left:57.8947%;width:5.2632%;background:#4E9E5A" title="P3: 11 to 12">P3</div><div class="seg" style="left:63.1579%;width:21.0526%;background:#C0504D" title="P4: 12 to 16">P4</div><div class="seg" style="left:84.2105%;width:15.7895%;background:#8064A2" title="P5: 16 to 19">P5</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:5.2632%">1</div><div class="tickmark" style="left:10.5263%">2</div><div class="tickmark" style="left:15.7895%">3</div><div class="tickmark" style="left:21.0526%">4</div><div class="tickmark" style="left:26.3158%">5</div><div class="tickmark" style="left:31.5789%">6</div><div class="tickmark" style="left:36.8421%">7</div><div class="tickmark" style="left:42.1053%">8</div><div class="tickmark" style="left:47.3684%">9</div><div class="tickmark" style="left:52.6316%">10</div><div class="tickmark" style="left:57.8947%">11</div><div class="tickmark" style="left:63.1579%">12</div><div class="tickmark" style="left:68.4211%">13</div><div class="tickmark" style="left:73.6842%">14</div><div class="tickmark" style="left:78.9474%">15</div><div class="tickmark" style="left:84.2105%">16</div><div class="tickmark" style="left:89.4737%">17</div><div class="tickmark" style="left:94.7368%">18</div><div class="tickmark" style="left:100.0000%">19</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>7</td><td>0</td><td>7</td><td>7</td><td>0</td><td>0</td></tr><tr><td>P2</td><td>2</td><td>4</td><td>7</td><td>11</td><td>9</td><td>5</td><td>5</td></tr><tr><td>P3</td><td>4</td><td>1</td><td>11</td><td>12</td><td>8</td><td>7</td><td>7</td></tr><tr><td>P4</td><td>5</td><td>4</td><td>12</td><td>16</td><td>11</td><td>7</td><td>7</td></tr><tr><td>P5</td><td>8</td><td>3</td><td>16</td><td>19</td><td>11</td><td>8</td><td>8</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>9.20</td><td>5.40</td><td>5.40</td></tr></tfoot></table></div></div><div class="card"><h3>SJN &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:36.8421%;background:#3B6FB6" title="P1: 0 to 7">P1</div><div class="seg" style="left:36.8421%;width:5.2632%;background:#4E9E5A" title="P3: 7 to 8">P3</div><div class="seg" style="left:42.1053%;width:15.7895%;background:#8064A2" title="P5: 8 to 11">P5</div><div class="seg" style="left:57.8947%;width:21.0526%;background:#E08A3C" title="P2: 11 to 15">P2</div><div class="seg" style="left:78.9474%;width:21.0526%;background:#C0504D" title="P4: 15 to 19">P4</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:5.2632%">1</div><div class="tickmark" style="left:10.5263%">2</div><div class="tickmark" style="left:15.7895%">3</div><div class="tickmark" style="left:21.0526%">4</div><div class="tickmark" style="left:26.3158%">5</div><div class="tickmark" style="left:31.5789%">6</div><div class="tickmark" style="left:36.8421%">7</div><div class="tickmark" style="left:42.1053%">8</div><div class="tickmark" style="left:47.3684%">9</div><div class="tickmark" style="left:52.6316%">10</div><div class="tickmark" style="left:57.8947%">11</div><div class="tickmark" style="left:63.1579%">12</div><div class="tickmark" style="left:68.4211%">13</div><div class="tickmark" style="left:73.6842%">14</div><div class="tickmark" style="left:78.9474%">15</div><div class="tickmark" style="left:84.2105%">16</div><div class="tickmark" style="left:89.4737%">17</div><div class="tickmark" style="left:94.7368%">18</div><div class="tickmark" style="left:100.0000%">19</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>7</td><td>0</td><td>7</td><td>7</td><td>0</td><td>0</td></tr><tr><td>P2</td><td>2</td><td>4</td><td>11</td><td>15</td><td>13</td><td>9</td><td>9</td></tr><tr><td>P3</td><td>4</td><td>1</td><td>7</td><td>8</td><td>4</td><td>3</td><td>3</td></tr><tr><td>P4</td><td>5</td><td>4</td><td>15</td><td>19</td><td>14</td><td>10</td><td>10</td></tr><tr><td>P5</td><td>8</td><td>3</td><td>8</td><td>11</td><td>3</td><td>0</td><td>0</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>8.20</td><td>4.40</td><td>4.40</td></tr></tfoot></table></div></div><div class="card"><h3>RR (q=3) &middot; Gantt chart</h3><div class="grow"><div class="glabel">time</div><div class="track"><div class="seg" style="left:0.0000%;width:15.7895%;background:#3B6FB6" title="P1: 0 to 3">P1</div><div class="seg" style="left:15.7895%;width:15.7895%;background:#E08A3C" title="P2: 3 to 6">P2</div><div class="seg" style="left:31.5789%;width:15.7895%;background:#3B6FB6" title="P1: 6 to 9">P1</div><div class="seg" style="left:47.3684%;width:5.2632%;background:#4E9E5A" title="P3: 9 to 10">P3</div><div class="seg" style="left:52.6316%;width:15.7895%;background:#C0504D" title="P4: 10 to 13">P4</div><div class="seg" style="left:68.4211%;width:5.2632%;background:#E08A3C" title="P2: 13 to 14">P2</div><div class="seg" style="left:73.6842%;width:15.7895%;background:#8064A2" title="P5: 14 to 17">P5</div><div class="seg" style="left:89.4737%;width:5.2632%;background:#3B6FB6" title="P1: 17 to 18">P1</div><div class="seg" style="left:94.7368%;width:5.2632%;background:#C0504D" title="P4: 18 to 19">P4</div></div></div><div class="grow"><div class="glabel"></div><div class="ticks axisline"><div class="tickmark" style="left:0.0000%">0</div><div class="tickmark" style="left:5.2632%">1</div><div class="tickmark" style="left:10.5263%">2</div><div class="tickmark" style="left:15.7895%">3</div><div class="tickmark" style="left:21.0526%">4</div><div class="tickmark" style="left:26.3158%">5</div><div class="tickmark" style="left:31.5789%">6</div><div class="tickmark" style="left:36.8421%">7</div><div class="tickmark" style="left:42.1053%">8</div><div class="tickmark" style="left:47.3684%">9</div><div class="tickmark" style="left:52.6316%">10</div><div class="tickmark" style="left:57.8947%">11</div><div class="tickmark" style="left:63.1579%">12</div><div class="tickmark" style="left:68.4211%">13</div><div class="tickmark" style="left:73.6842%">14</div><div class="tickmark" style="left:78.9474%">15</div><div class="tickmark" style="left:84.2105%">16</div><div class="tickmark" style="left:89.4737%">17</div><div class="tickmark" style="left:94.7368%">18</div><div class="tickmark" style="left:100.0000%">19</div></div></div><h3 class="second">Process metrics</h3><div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody><tr><td>P1</td><td>0</td><td>7</td><td>0</td><td>18</td><td>18</td><td>11</td><td>0</td></tr><tr><td>P2</td><td>2</td><td>4</td><td>3</td><td>14</td><td>12</td><td>8</td><td>1</td></tr><tr><td>P3</td><td>4</td><td>1</td><td>9</td><td>10</td><td>6</td><td>5</td><td>5</td></tr><tr><td>P4</td><td>5</td><td>4</td><td>10</td><td>19</td><td>14</td><td>10</td><td>5</td></tr><tr><td>P5</td><td>8</td><td>3</td><td>14</td><td>17</td><td>9</td><td>6</td><td>6</td></tr></tbody><tfoot><tr><td>average</td><td></td><td></td><td></td><td></td><td>11.80</td><td>8.00</td><td>3.40</td></tr></tfoot></table></div></div></section></main>
-<footer class="wrap">Every number on this page comes from scheduler.py.
-Run <code>python main.py</code> to rebuild it.</footer>
+
+<main class="wrap">
+<section class="card">
+<h2>Your processes</h2>
+<p class="desc">Arrival and burst are whole numbers of time units, and a burst must be at least 1.
+Press <strong>Load example A</strong> to fill the table with a sample workload, then change any number you like.</p>
+<div class="controls">
+<label class="field">Round Robin quantum <input id="quantum" type="text" inputmode="numeric" value="3"></label>
+<span class="spacer"></span>
+<button id="fill-A" type="button">Load example A</button>
+<button id="fill-B" type="button">Load example B</button>
+<button id="add" type="button">Add process</button>
+<button id="clear" type="button">Clear all</button>
+<button id="calculate" type="button" class="primary">Calculate</button>
+</div>
+<div class="tablewrap">
+<table class="input">
+<thead><tr><th>#</th><th>Process</th><th>Arrival</th><th>Burst</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</section>
+
+<div id="messages"></div>
+<section id="results"></section>
+</main>
+
+<footer class="wrap">Every number on this page is calculated in your browser from the processes you type.
+<code>python main.py</code> prints the same numbers and writes the CSV files.</footer>
+
+<script>
+/* The two sample workloads, taken from examples.py. */
+const EXAMPLES = {
+  "A": {
+    "title": "Example A - all processes arrive together",
+    "description": "Five processes released at time 0. There is no idle time, so the only difference between the algorithms is the order they run in.",
+    "processes": [
+      {
+        "name": "P1",
+        "arrival": 0,
+        "burst": 8
+      },
+      {
+        "name": "P2",
+        "arrival": 0,
+        "burst": 4
+      },
+      {
+        "name": "P3",
+        "arrival": 0,
+        "burst": 9
+      },
+      {
+        "name": "P4",
+        "arrival": 0,
+        "burst": 5
+      },
+      {
+        "name": "P5",
+        "arrival": 0,
+        "burst": 2
+      }
+    ]
+  },
+  "B": {
+    "title": "Example B - staggered arrivals",
+    "description": "Five processes that arrive at different times, so the ready queue grows while the simulation runs and the algorithms see different sets of ready processes.",
+    "processes": [
+      {
+        "name": "P1",
+        "arrival": 0,
+        "burst": 7
+      },
+      {
+        "name": "P2",
+        "arrival": 2,
+        "burst": 4
+      },
+      {
+        "name": "P3",
+        "arrival": 4,
+        "burst": 1
+      },
+      {
+        "name": "P4",
+        "arrival": 5,
+        "burst": 4
+      },
+      {
+        "name": "P5",
+        "arrival": 8,
+        "burst": 3
+      }
+    ]
+  }
+};
+
+/* The three algorithms, the same rules as scheduler.py. */
+/*
+scheduler.js
+------------
+The three CPU scheduling algorithms, in JavaScript, so the dashboard can run
+them in the browser. They follow exactly the same rules as scheduler.py:
+
+    FCFS  First Come First Serve - the process that arrives first runs first
+    SJN   Shortest Job Next      - the shortest ready process runs next
+    RR    Round Robin            - every process gets the CPU for one quantum
+
+A process is a plain object:  { name, arrival, burst }
+A result is:                  { algorithm, quantum, rows, timeline }
+
+    rows      one object of metrics per process, in the order they were given
+    timeline  [{ name, start, end }], name is null while the CPU is idle
+
+The metrics are the textbook ones:
+
+    completion  the time the process finished
+    turnaround  completion - arrival
+    waiting     turnaround - burst    (time spent waiting in the ready queue)
+    response    first start - arrival
+*/
+
+const DEFAULT_QUANTUM = 3;
+
+/* The processes sorted by arrival time. The sort is stable, so processes that
+   arrive together keep the order they were typed in. */
+function byArrival(processes) {
+  return processes
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => a.p.arrival - b.p.arrival || a.i - b.i)
+    .map((x) => x.p);
+}
+
+function metrics(p, start, completion) {
+  const turnaround = completion - p.arrival;
+  return {
+    name: p.name,
+    arrival: p.arrival,
+    burst: p.burst,
+    start: start,
+    completion: completion,
+    turnaround: turnaround,
+    waiting: turnaround - p.burst,
+    response: start - p.arrival,
+  };
+}
+
+function makeResult(algorithm, processes, rows, timeline, quantum) {
+  const rank = new Map(processes.map((p, i) => [p.name, i]));
+  rows.sort((a, b) => rank.get(a.name) - rank.get(b.name));
+  return {
+    algorithm: algorithm,
+    quantum: quantum === undefined ? null : quantum,
+    rows: rows,
+    timeline: timeline,
+  };
+}
+
+function label(result) {
+  return result.quantum === null ? result.algorithm : result.algorithm + " (q=" + result.quantum + ")";
+}
+
+/* The time the last process finished. */
+function makespan(result) {
+  return result.timeline.length ? result.timeline[result.timeline.length - 1].end : 0;
+}
+
+/* Time the CPU was doing work. */
+function busy(result) {
+  let total = 0;
+  for (const block of result.timeline) {
+    if (block.name !== null) total += block.end - block.start;
+  }
+  return total;
+}
+
+/* Percentage of the makespan during which the CPU was busy. */
+function utilization(result) {
+  const span = makespan(result);
+  return span ? (100 * busy(result)) / span : 0;
+}
+
+/* The mean of one metric over all processes. */
+function average(result, metric) {
+  let total = 0;
+  for (const row of result.rows) total += row[metric];
+  return total / result.rows.length;
+}
+
+function fcfs(processes) {
+  const rows = [];
+  const timeline = [];
+  let time = 0;
+
+  for (const p of byArrival(processes)) {
+    if (time < p.arrival) {                       // nothing to run yet
+      timeline.push({ name: null, start: time, end: p.arrival });
+      time = p.arrival;
+    }
+    rows.push(metrics(p, time, time + p.burst));
+    timeline.push({ name: p.name, start: time, end: time + p.burst });
+    time += p.burst;
+  }
+
+  return makeResult("FCFS", processes, rows, timeline);
+}
+
+function sjn(processes) {
+  const pending = byArrival(processes);
+  const rows = [];
+  const timeline = [];
+  let time = 0;
+
+  while (pending.length) {
+    const ready = pending.filter((p) => p.arrival <= time);
+    if (!ready.length) {                          // wait for the next arrival
+      timeline.push({ name: null, start: time, end: pending[0].arrival });
+      time = pending[0].arrival;
+      continue;
+    }
+
+    // the shortest burst wins; a tie goes to the process that arrived first
+    let pick = 0;
+    for (let i = 1; i < ready.length; i++) {
+      if (ready[i].burst < ready[pick].burst) pick = i;
+    }
+    const p = ready[pick];
+    pending.splice(pending.indexOf(p), 1);
+
+    rows.push(metrics(p, time, time + p.burst));
+    timeline.push({ name: p.name, start: time, end: time + p.burst });
+    time += p.burst;
+  }
+
+  return makeResult("SJN", processes, rows, timeline);
+}
+
+function roundRobin(processes, quantum) {
+  if (!(quantum > 0)) throw new Error("the time quantum must be greater than zero");
+
+  const order = byArrival(processes);
+  const remaining = new Map(processes.map((p) => [p.name, p.burst]));
+  const firstStart = new Map();
+  const rows = [];
+  const timeline = [];
+  const queue = [];
+  let time = 0;
+  let i = 0;                                     // next process that has not arrived
+
+  while (i < order.length && order[i].arrival <= time) {
+    queue.push(order[i]);
+    i++;
+  }
+
+  while (queue.length || i < order.length) {
+    if (!queue.length) {                         // ready queue empty: jump to the next arrival
+      timeline.push({ name: null, start: time, end: order[i].arrival });
+      time = order[i].arrival;
+      while (i < order.length && order[i].arrival <= time) {
+        queue.push(order[i]);
+        i++;
+      }
+    }
+
+    const p = queue.shift();
+    if (!firstStart.has(p.name)) firstStart.set(p.name, time);
+
+    const run = Math.min(quantum, remaining.get(p.name));
+    timeline.push({ name: p.name, start: time, end: time + run });
+    time += run;
+    remaining.set(p.name, remaining.get(p.name) - run);
+
+    // processes that arrived during this slice enter the queue first
+    while (i < order.length && order[i].arrival <= time) {
+      queue.push(order[i]);
+      i++;
+    }
+
+    if (remaining.get(p.name) > 0) queue.push(p); // not finished: back of the queue
+    else rows.push(metrics(p, firstStart.get(p.name), time));
+  }
+
+  return makeResult("RR", processes, rows, timeline, quantum);
+}
+
+/* Run one algorithm by name: "fcfs", "sjn" or "rr". */
+function run(processes, algorithm, quantum) {
+  if (algorithm === "fcfs") return fcfs(processes);
+  if (algorithm === "sjn") return sjn(processes);
+  if (algorithm === "rr") return roundRobin(processes, quantum === undefined ? DEFAULT_QUANTUM : quantum);
+  throw new Error("unknown algorithm: " + algorithm);
+}
+
+/* Run the three algorithms on the same processes. */
+function compare(processes, quantum) {
+  const q = quantum === undefined ? DEFAULT_QUANTUM : quantum;
+  return [fcfs(processes), sjn(processes), roundRobin(processes, q)];
+}
+
+/* Node (used by the tests) can import the functions; the browser just uses them. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    DEFAULT_QUANTUM, byArrival, fcfs, sjn, roundRobin, run, compare,
+    label, makespan, busy, utilization, average,
+  };
+}
+
+
+/* The input table, the checks and the drawing. */
+/*
+page.js
+-------
+The dashboard itself: the input table, the checks, and the drawing.
+
+scheduler.js does the three algorithms. This file only reads what the user
+typed, says what is wrong with it, and writes the tables and the charts.
+*/
+
+(function () {
+  "use strict";
+
+  const COLOURS = ["#3B6FB6", "#E08A3C", "#4E9E5A", "#C0504D", "#8064A2", "#8C6D4F", "#D46A9F"];
+  const WAITING_COLOUR = "#3B6FB6";
+  const TURNAROUND_COLOUR = "#E08A3C";
+
+  const rowsBody = document.getElementById("rows");
+  const quantumInput = document.getElementById("quantum");
+  const messages = document.getElementById("messages");
+  const results = document.getElementById("results");
+
+  /* ---------------- the input table ---------------- */
+
+  function addRow(values) {
+    values = values || {};
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td class="idx"></td>' +
+      '<td><input class="name" type="text" placeholder="P1"></td>' +
+      '<td><input class="arrival" type="text" inputmode="numeric" placeholder="0"></td>' +
+      '<td><input class="burst" type="text" inputmode="numeric" placeholder="5"></td>' +
+      '<td><button class="remove" type="button" title="Remove this process">&times;</button></td>';
+    tr.querySelector(".name").value = values.name || "";
+    tr.querySelector(".arrival").value = values.arrival === undefined ? "" : values.arrival;
+    tr.querySelector(".burst").value = values.burst === undefined ? "" : values.burst;
+    rowsBody.appendChild(tr);
+    renumber();
+  }
+
+  function renumber() {
+    const rows = rowsBody.querySelectorAll("tr");
+    for (let i = 0; i < rows.length; i++) {
+      rows[i].querySelector(".idx").textContent = i + 1;
+      rows[i].querySelector(".name").placeholder = "P" + (i + 1);
+    }
+  }
+
+  function clearRows(count) {
+    rowsBody.innerHTML = "";
+    for (let i = 0; i < count; i++) addRow();
+  }
+
+  function fillExample(key) {
+    const example = EXAMPLES[key];
+    rowsBody.innerHTML = "";
+    example.processes.forEach((p) => addRow({ name: p.name, arrival: p.arrival, burst: p.burst }));
+    quantumInput.value = DEFAULT_QUANTUM;
+    render();
+  }
+
+  /* ---------------- reading and checking the input ---------------- */
+
+  function wholeNumber(label, text, errors) {
+    if (text === "") {
+      errors.push(label + " is empty.");
+      return null;
+    }
+    if (/^-\d+$/.test(text)) {
+      errors.push(label + " cannot be negative.");
+      return null;
+    }
+    if (!/^\d+$/.test(text)) {
+      errors.push(label + ': "' + text + '" is not a whole number.');
+      return null;
+    }
+    return Number(text);
+  }
+
+  /* What the user typed, as a process list, plus everything wrong with it. */
+  function readWorkload() {
+    const processes = [];
+    const errors = [];
+    const names = new Set();
+    let used = 0;
+
+    Array.from(rowsBody.querySelectorAll("tr")).forEach((tr, i) => {
+      const name = tr.querySelector(".name").value.trim() || "P" + (i + 1);
+      const arrivalText = tr.querySelector(".arrival").value.trim();
+      const burstText = tr.querySelector(".burst").value.trim();
+      if (arrivalText === "" && burstText === "") return;   // this row is not used
+
+      used++;
+      if (names.has(name)) {
+        errors.push('Two processes are both called "' + name + '". Give each one its own name.');
+      }
+      names.add(name);
+
+      const arrival = wholeNumber(name + ": arrival time", arrivalText, errors);
+      const burst = wholeNumber(name + ": burst time", burstText, errors);
+      if (burst === 0) errors.push(name + ": burst time must be at least 1.");
+      if (arrival !== null && burst !== null && burst > 0) {
+        processes.push({ name: name, arrival: arrival, burst: burst });
+      }
+    });
+
+    let quantum = DEFAULT_QUANTUM;
+    const quantumText = quantumInput.value.trim();
+    if (!/^\d+$/.test(quantumText) || Number(quantumText) < 1) {
+      errors.push("The Round Robin quantum must be a whole number of at least 1.");
+    } else {
+      quantum = Number(quantumText);
+    }
+
+    return { processes: processes, quantum: quantum, errors: errors, empty: used === 0 };
+  }
+
+  /* ---------------- drawing ---------------- */
+
+  function esc(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function showMessages(errors) {
+    if (!errors.length) {
+      messages.innerHTML = "";
+      return;
+    }
+    const items = errors.map((text) => "<li>" + esc(text) + "</li>").join("");
+    messages.innerHTML =
+      '<div class="card warning"><h2>These need fixing</h2><ul>' + items + "</ul>" +
+      '<p class="desc">Nothing is drawn until the input makes sense.</p></div>';
+  }
+
+  function barChart(labels, series) {
+    const W = 720;
+    const H = 300;
+    const left = 54;
+    const right = 16;
+    const top = 26;
+    const bottom = 58;
+    const plotW = W - left - right;
+    const plotH = H - top - bottom;
+
+    let peak = 0;
+    series.forEach((s) => s.values.forEach((v) => { if (v > peak) peak = v; }));
+    if (peak <= 0) peak = 1;
+    const step = Math.max(1, Math.ceil((peak * 1.1) / 4));   // round grid lines, room for the labels
+    const ceiling = step * 4;
+    const scale = plotH / ceiling;
+
+    const out = ['<svg viewBox="0 0 ' + W + " " + H + '" class="chart" role="img">'];
+    for (let line = 0; line < 5; line++) {
+      const value = step * line;
+      const y = top + plotH - value * scale;
+      out.push('<line x1="' + left + '" y1="' + y.toFixed(1) + '" x2="' + (left + plotW) +
+               '" y2="' + y.toFixed(1) + '" class="grid"/>');
+      out.push('<text x="' + (left - 8) + '" y="' + (y + 4).toFixed(1) +
+               '" class="tick" text-anchor="end">' + value + "</text>");
+    }
+
+    const groupW = plotW / labels.length;
+    const barW = Math.min(64, (groupW * 0.7) / series.length);
+    labels.forEach((labelText, group) => {
+      const centre = left + groupW * (group + 0.5);
+      series.forEach((s, index) => {
+        const value = s.values[group];
+        const barH = value * scale;
+        const x = centre + (index - (series.length - 1) / 2) * barW - barW / 2;
+        const y = top + plotH - barH;
+        out.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) +
+                 '" height="' + barH.toFixed(1) + '" rx="3" fill="' + s.colour + '"/>');
+        out.push('<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) +
+                 '" class="value" text-anchor="middle">' + value.toFixed(2) + "</text>");
+      });
+      out.push('<text x="' + centre.toFixed(1) + '" y="' + (top + plotH + 22) +
+               '" class="tick" text-anchor="middle">' + esc(labelText) + "</text>");
+    });
+
+    out.push('<line x1="' + left + '" y1="' + (top + plotH) + '" x2="' + (left + plotW) +
+             '" y2="' + (top + plotH) + '" class="axis"/>');
+    series.forEach((s, index) => {
+      const x = left + index * 210;
+      const y = H - 14;
+      out.push('<rect x="' + x + '" y="' + (y - 10) + '" width="12" height="12" rx="2" fill="' + s.colour + '"/>');
+      out.push('<text x="' + (x + 18) + '" y="' + y + '" class="tick">' + esc(s.title) + "</text>");
+    });
+
+    out.push("</svg>");
+    return out.join("");
+  }
+
+  function gantt(result, colours) {
+    const span = makespan(result) || 1;
+    const blocks = result.timeline.map((block) => {
+      const left = (100 * block.start) / span;
+      const width = (100 * (block.end - block.start)) / span;
+      if (block.name === null) {
+        return '<div class="seg idle" style="left:' + left + "%;width:" + width + '%" title="idle ' +
+               block.start + " to " + block.end + '">idle</div>';
+      }
+      const text = width > 4 ? esc(block.name) : "";
+      return '<div class="seg" style="left:' + left + "%;width:" + width + "%;background:" +
+             colours.get(block.name) + '" title="' + esc(block.name) + ": " + block.start +
+             " to " + block.end + '">' + text + "</div>";
+    }).join("");
+
+    // one mark per time unit; fitTicks() hides the ones that would overlap
+    const every = Math.max(1, Math.ceil(span / 200));
+    let ticks = "";
+    for (let t = 0; t <= span; t += every) {
+      ticks += '<div class="tickmark" style="left:' + (100 * t) / span + '%">' + t + "</div>";
+    }
+
+    return '<div class="grow"><div class="glabel">time</div><div class="track">' + blocks + "</div></div>" +
+           '<div class="grow"><div class="glabel"></div><div class="ticks axisline" data-span="' + span + '">' +
+           ticks + "</div></div>";
+  }
+
+  function metricsTable(result) {
+    const body = result.rows.map((row) =>
+      "<tr><td>" + esc(row.name) + "</td><td>" + row.arrival + "</td><td>" + row.burst +
+      "</td><td>" + row.start + "</td><td>" + row.completion + "</td><td>" + row.turnaround +
+      "</td><td>" + row.waiting + "</td><td>" + row.response + "</td></tr>").join("");
+    const foot = "<tr><td>average</td><td></td><td></td><td></td><td></td><td>" +
+      average(result, "turnaround").toFixed(2) + "</td><td>" + average(result, "waiting").toFixed(2) +
+      "</td><td>" + average(result, "response").toFixed(2) + "</td></tr>";
+    return '<div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th>' +
+      "<th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th>" +
+      "</tr></thead><tbody>" + body + "</tbody><tfoot>" + foot + "</tfoot></table></div>";
+  }
+
+  /* Hide the time marks that would sit on top of each other on a narrow screen. */
+  function fitTicks() {
+    document.querySelectorAll("#results .ticks").forEach((ticks) => {
+      const span = Number(ticks.dataset.span) || 1;
+      const width = ticks.clientWidth || 400;
+      const perUnit = width / span;
+      const step = Math.max(1, Math.ceil(26 / perUnit));
+      Array.from(ticks.children).forEach((mark) => {
+        mark.style.display = Number(mark.textContent) % step === 0 ? "" : "none";
+      });
+    });
+  }
+
+  function comparisonCard(runs) {
+    const chart = '<div class="chartwrap">' + barChart(runs.map(label), [
+      { title: "Average waiting time", colour: WAITING_COLOUR, values: runs.map((r) => average(r, "waiting")) },
+      { title: "Average turnaround time", colour: TURNAROUND_COLOUR, values: runs.map((r) => average(r, "turnaround")) },
+    ]) + "</div>";
+
+    const body = runs.map((r) =>
+      "<tr><td>" + esc(label(r)) + "</td><td>" + average(r, "waiting").toFixed(2) + "</td><td>" +
+      average(r, "turnaround").toFixed(2) + "</td><td>" + average(r, "response").toFixed(2) +
+      "</td><td>" + utilization(r).toFixed(1) + "%</td></tr>").join("");
+    const table = '<div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Average waiting</th>' +
+      "<th>Average turnaround</th><th>Average response</th><th>CPU utilization</th></tr></thead><tbody>" +
+      body + "</tbody></table></div>";
+
+    return '<div class="card"><h2>Comparison of the three algorithms</h2>' +
+      '<p class="desc">The same processes, scheduled three ways, compared by waiting time and turnaround time.</p>' +
+      chart + table + "</div>";
+  }
+
+  function algorithmCard(result, colours) {
+    return '<div class="card"><h2>' + esc(label(result)) + " &middot; Gantt chart</h2>" +
+      gantt(result, colours) +
+      '<p class="desc">CPU utilization ' + utilization(result).toFixed(1) + "% &middot; makespan " +
+      makespan(result) + " time units &middot; " + result.timeline.filter((b) => b.name !== null).length +
+      " CPU bursts</p>" +
+      "<h3>Process metrics</h3>" + metricsTable(result) + "</div>";
+  }
+
+  function emptyState() {
+    return '<div class="card empty"><h2>Nothing to schedule yet</h2>' +
+      '<p>Type an arrival time and a burst time for each process above, or press ' +
+      "<strong>Load example A</strong> to fill in a sample workload. Everything is calculated here " +
+      "in the page, so you can change any number and the results follow.</p></div>";
+  }
+
+  /* ---------------- putting it together ---------------- */
+
+  function render() {
+    const workload = readWorkload();
+    showMessages(workload.errors);
+
+    if (workload.empty) {
+      results.innerHTML = emptyState();
+      return;
+    }
+    if (workload.errors.length) {
+      results.innerHTML = "";
+      return;
+    }
+
+    const runs = compare(workload.processes, workload.quantum);
+    const colours = new Map(workload.processes.map((p, i) => [p.name, COLOURS[i % COLOURS.length]]));
+    results.innerHTML = comparisonCard(runs) + runs.map((r) => algorithmCard(r, colours)).join("");
+    fitTicks();
+  }
+
+  let pending = 0;
+  function scheduleRender() {
+    window.clearTimeout(pending);
+    pending = window.setTimeout(render, 150);      // wait for a pause in the typing
+  }
+
+  /* ---------------- the buttons ---------------- */
+
+  document.getElementById("add").addEventListener("click", () => { addRow(); render(); });
+  document.getElementById("calculate").addEventListener("click", render);
+  document.getElementById("clear").addEventListener("click", () => {
+    clearRows(3);
+    quantumInput.value = DEFAULT_QUANTUM;
+    render();
+  });
+  document.getElementById("fill-A").addEventListener("click", () => fillExample("A"));
+  document.getElementById("fill-B").addEventListener("click", () => fillExample("B"));
+
+  rowsBody.addEventListener("input", scheduleRender);
+  rowsBody.addEventListener("click", (event) => {
+    if (event.target.classList.contains("remove")) {
+      event.target.closest("tr").remove();
+      renumber();
+      render();
+    }
+  });
+  quantumInput.addEventListener("input", scheduleRender);
+  window.addEventListener("resize", scheduleRender);
+
+  /* ---------------- start with an empty table ---------------- */
+
+  clearRows(3);
+  render();
+})();
+
+</script>
 </body>
 </html>
