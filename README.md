@@ -37,7 +37,7 @@ internet connection.
 | `scheduler.py` | `Process`, `Result` and the three algorithms | 168 |
 | `examples.py` | the two example workloads | 30 |
 | `main.py` | the command line: prints the tables, writes the page | 88 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 457 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 456 |
 
 The page repeats the same three rules in JavaScript inside `dashboard.py`,
 because a page with no server has to calculate in the browser to follow what you
