@@ -10,11 +10,15 @@ processes and compare them by waiting time and turnaround time.
 The program prints the metrics and the Gantt chart of every algorithm, saves the results as CSV
 files, draws the figures and builds an HTML dashboard.
 
+## Live dashboard
+
+https://ziadomara07-os-process-scheduler.static.hf.space/
+
 ## The dashboard
 
-`index.html` is the finished dashboard: every example, every algorithm, Gantt charts, per-process
-metrics and the comparison charts. It is a single self-contained file with the figures embedded,
-so it opens in any browser without a server.
+`output/dashboard.html` is the finished dashboard: every example, every algorithm, Gantt charts,
+per-process metrics and the comparison charts. It is a single self-contained file with the figures
+embedded, so it opens in any browser without a server. The hosted copy is linked above.
 
 ## Requirements
 
