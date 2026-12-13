@@ -1,263 +1,226 @@
 """
 dashboard.py
 ------------
-Builds a single self contained HTML dashboard (no internet needed).
+Builds output/dashboard.html: one HTML file, no dependencies, no server.
 
-The dashboard shows, for every example data set:
+The page holds, for every example:
 
-    * one KPI card per algorithm (average waiting, turnaround and response time,
-      CPU utilization and how often the CPU was given to a process)
-    * the Gantt chart of each algorithm, drawn with HTML blocks
-    * the full metric table of each algorithm
-    * the comparison figure of average waiting and turnaround time
+    * the workload (arrival and burst of each process)
+    * a bar chart of the average waiting and turnaround time per algorithm
+    * a summary table of the same numbers
+    * the Gantt chart and the process metrics of each algorithm
 
-The figures are embedded in the HTML file itself, so the dashboard can be
-opened from a USB stick or sent by e-mail and still shows every chart.
+The charts are plain SVG written by the two functions below, so the page
+contains no images and needs no internet connection.
 """
 
-import base64
 import html
-import os
+import math
 
-from charts import process_colors
+COLOURS = ["#3B6FB6", "#E08A3C", "#4E9E5A", "#C0504D", "#8064A2", "#8C6D4F", "#D46A9F"]
+WAITING_COLOUR = "#3B6FB6"
+TURNAROUND_COLOUR = "#E08A3C"
 
 CSS = """
-:root {
-  --ink: #1F2937;
-  --muted: #6B7280;
-  --line: #E5E7EB;
-  --bg: #F4F6F9;
-  --card: #FFFFFF;
-  --accent: #3B6FB6;
-}
+:root { --ink:#1F2937; --muted:#6B7280; --line:#E5E7EB; --bg:#F4F6F9; --card:#FFFFFF; --accent:#3B6FB6; }
 * { box-sizing: border-box; }
-body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 15px; line-height: 1.5;
-}
-header.top {
-  background: linear-gradient(120deg, #1F2937 0%, #2C4A6E 100%);
-  color: #FFFFFF; padding: 26px 0 22px;
-}
-.wrap { width: min(1180px, 94vw); margin: 0 auto; }
-header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: 0.2px; }
-header .sub { margin: 0; color: #C7D2E0; font-size: 15px; }
-header .meta { margin: 10px 0 0; color: #9FB0C4; font-size: 12.5px; }
-nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 18px 0 6px; }
-nav.tabs button {
-  border: 1px solid var(--line); background: #FFFFFF; color: var(--ink);
-  padding: 9px 16px; border-radius: 999px; cursor: pointer; font-size: 14px;
-  font-family: inherit;
-}
-nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #FFF; }
-main { padding: 8px 0 40px; }
-.panel { display: none; }
-.panel.active { display: block; }
-.panel h2 { font-size: 20px; margin: 18px 0 4px; }
-.panel .desc { color: var(--muted); margin: 0 0 16px; max-width: 780px; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-.kpi {
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  padding: 16px 18px; box-shadow: 0 1px 2px rgba(16,24,40,0.04);
-}
-.kpi h4 { margin: 0 0 2px; font-size: 14px; letter-spacing: 0.3px; text-transform: uppercase; color: var(--muted); }
-.kpi .big { font-size: 30px; font-weight: 700; margin: 2px 0 0; }
-.kpi .big span { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 6px; }
-.kpi dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 10px 0 0; font-size: 13.5px; }
-.kpi dt { color: var(--muted); }
-.kpi dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  padding: 18px 20px; margin-top: 16px; box-shadow: 0 1px 2px rgba(16,24,40,0.04);
-}
-.card h3 { margin: 0 0 14px; font-size: 16px; }
-.card h3 small { font-weight: 400; color: var(--muted); font-size: 13px; }
-.card img { width: 100%; height: auto; display: block; }
-.gantt { margin: 0 0 6px; }
-.grow { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
-.glabel { font-size: 13px; color: var(--muted); text-align: right; }
-.track { position: relative; height: 34px; background: #F8FAFC; border-radius: 6px; }
-.seg {
-  position: absolute; top: 0; height: 34px; border-radius: 4px;
-  color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex;
-  align-items: center; justify-content: center; overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.9);
-}
-.seg.idle { background: repeating-linear-gradient(45deg,#E8E8E8,#E8E8E8 6px,#F5F5F5 6px,#F5F5F5 12px); color: #8A8A8A; }
-.ticks { position: relative; height: 18px; }
-.tick { position: absolute; font-size: 11px; color: var(--muted); transform: translateX(-50%); }
-.axis { border-top: 1px solid var(--line); margin-top: 2px; }
-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); }
-th:first-child, td:first-child { text-align: left; }
-thead th { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.3px; }
-tfoot td { font-weight: 700; border-bottom: none; }
-.tablewrap { overflow-x: auto; }
-footer { padding: 18px 0 34px; color: var(--muted); font-size: 12.5px; }
-"""
-
-JS = """
-const buttons = document.querySelectorAll('nav.tabs button');
-buttons.forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    buttons.forEach(function (b) { b.classList.remove('active'); });
-    document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
-    btn.classList.add('active');
-    document.getElementById('panel-' + btn.dataset.key).classList.add('active');
-  });
-});
+body { margin:0; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.5;
+       font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; }
+.wrap { width:min(1080px,94vw); margin:0 auto; }
+header { background:linear-gradient(120deg,#1F2937 0%,#2C4A6E 100%); color:#FFF; padding:28px 0 24px; }
+header h1 { margin:0 0 6px; font-size:26px; }
+header .sub { margin:0; color:#C7D2E0; }
+header .meta { margin:10px 0 0; color:#9FB0C4; font-size:12.5px; }
+main { padding:10px 0 30px; }
+h2 { font-size:21px; margin:34px 0 4px; }
+h3 { margin:0 0 14px; font-size:16px; }
+h3 small { font-weight:400; color:var(--muted); font-size:13px; }
+h3.second { margin-top:20px; }
+.desc { color:var(--muted); margin:0 0 16px; max-width:780px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px;
+        margin-top:14px; box-shadow:0 1px 2px rgba(16,24,40,0.04); }
+.chart { width:100%; height:auto; display:block; }
+.grid { stroke:#E9EDF2; stroke-width:1; }
+.axis { stroke:#C9D1DA; stroke-width:1; }
+.tick { fill:#6B7280; font-size:12px; }
+.value { fill:#374151; font-size:12px; font-weight:600; }
+table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+th, td { padding:6px 7px; text-align:right; border-bottom:1px solid var(--line); }
+th:first-child, td:first-child { text-align:left; }
+thead th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.3px; }
+tfoot td { font-weight:700; border-bottom:none; }
+.tablewrap { overflow-x:auto; }
+.grow { display:grid; grid-template-columns:150px 1fr; align-items:center; gap:10px; margin-bottom:8px; }
+.glabel { font-size:13px; color:var(--muted); text-align:right; }
+.track { position:relative; height:34px; background:#F8FAFC; border-radius:6px; }
+.seg { position:absolute; top:0; height:34px; border-radius:4px; color:#FFF; font-size:12px; font-weight:600;
+       display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid #FFF; }
+.seg.idle { background:repeating-linear-gradient(45deg,#E8E8E8,#E8E8E8 6px,#F5F5F5 6px,#F5F5F5 12px); color:#8A8A8A; }
+.ticks { position:relative; height:18px; }
+.tickmark { position:absolute; font-size:11px; color:var(--muted); transform:translateX(-50%); }
+.axisline { border-top:1px solid var(--line); margin-top:2px; }
+footer { padding:20px 0 36px; color:var(--muted); font-size:12.5px; }
 """
 
 
-def _img_tag(path, alt):
-    """Embed a PNG file in the HTML as a data URI."""
-    with open(path, "rb") as fh:
-        data = base64.b64encode(fh.read()).decode("ascii")
-    return f'<img src="data:image/png;base64,{data}" alt="{html.escape(alt)}">'
+def process_colours(processes):
+    """One colour per process, so the Gantt charts of one example match."""
+    return {p.name: COLOURS[i % len(COLOURS)] for i, p in enumerate(processes)}
 
 
-def _gantt(result, processes, colors, makespan):
-    """Gantt chart of one result, built from plain HTML blocks."""
-    names = {p.pid: p.name for p in processes}
-    rows = []
-    for seg in result.timeline:
-        left = 100.0 * seg.start / makespan if makespan else 0
-        width = 100.0 * seg.length / makespan if makespan else 0
-        if seg.pid is None:
-            rows.append(
-                f'<div class="seg idle" style="left:{left:.4f}%;width:{width:.4f}%" '
-                f'title="idle {seg.start}-{seg.end}">idle</div>'
-            )
+def bar_chart(labels, series, width=720, height=300):
+    """A grouped bar chart as an SVG string.
+
+    labels  one x axis group per algorithm
+    series  [(title, colour, [one value per label]), ...]
+    """
+    left, right, top, bottom = 54, 16, 26, 58
+    plot_w, plot_h = width - left - right, height - top - bottom
+    peak = max(max(values) for _, _, values in series) or 1
+    step = max(1, math.ceil(peak * 1.1 / 4))   # round grid lines, room for the labels
+    ceiling = step * 4
+    scale = plot_h / ceiling
+
+    out = [f'<svg viewBox="0 0 {width} {height}" class="chart" role="img">']
+
+    for line in range(5):                      # grid lines and y axis labels
+        value = step * line
+        y = top + plot_h - value * scale
+        out.append(f'<line x1="{left}" y1="{y:.1f}" x2="{left + plot_w}" y2="{y:.1f}" class="grid"/>')
+        out.append(f'<text x="{left - 8}" y="{y + 4:.1f}" class="tick" text-anchor="end">{value}</text>')
+
+    group_w = plot_w / len(labels)
+    bar_w = min(64.0, group_w * 0.7 / len(series))
+    for group, label in enumerate(labels):
+        centre = left + group_w * (group + 0.5)
+        for index, (title, colour, values) in enumerate(series):
+            value = values[group]
+            bar_h = value * scale
+            x = centre + (index - (len(series) - 1) / 2) * bar_w - bar_w / 2
+            y = top + plot_h - bar_h
+            out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" '
+                       f'rx="3" fill="{colour}"/>')
+            out.append(f'<text x="{x + bar_w / 2:.1f}" y="{y - 6:.1f}" class="value" '
+                       f'text-anchor="middle">{value:.2f}</text>')
+        out.append(f'<text x="{centre:.1f}" y="{top + plot_h + 22}" class="tick" '
+                   f'text-anchor="middle">{html.escape(label)}</text>')
+
+    out.append(f'<line x1="{left}" y1="{top + plot_h}" x2="{left + plot_w}" y2="{top + plot_h}" class="axis"/>')
+    for index, (title, colour, _) in enumerate(series):     # legend under the axis
+        x = left + index * 210
+        y = height - 14
+        out.append(f'<rect x="{x}" y="{y - 10}" width="12" height="12" rx="2" fill="{colour}"/>')
+        out.append(f'<text x="{x + 18}" y="{y}" class="tick">{html.escape(title)}</text>')
+
+    out.append("</svg>")
+    return "".join(out)
+
+
+def gantt(result, colours, makespan):
+    """The Gantt chart of one result, built from plain HTML blocks."""
+    blocks = []
+    for name, start, end in result.timeline:
+        left = 100.0 * start / makespan if makespan else 0.0
+        width = 100.0 * (end - start) / makespan if makespan else 0.0
+        if name is None:
+            blocks.append(f'<div class="seg idle" style="left:{left:.4f}%;width:{width:.4f}%" '
+                          f'title="idle {start} to {end}">idle</div>')
         else:
-            label = names[seg.pid] if width > 4 else ""
-            rows.append(
-                f'<div class="seg" style="left:{left:.4f}%;width:{width:.4f}%;'
-                f'background:{colors[seg.pid]}" '
-                f'title="{names[seg.pid]}: {seg.start} to {seg.end}">'
-                f"{label}</div>"
-            )
+            label = name if width > 4 else ""
+            blocks.append(f'<div class="seg" style="left:{left:.4f}%;width:{width:.4f}%;'
+                          f'background:{colours[name]}" title="{name}: {start} to {end}">'
+                          f'{label}</div>')
 
     step = 1 if makespan <= 20 else 2
     ticks = "".join(
-        f'<div class="tick" style="left:{100.0 * t / makespan:.4f}%">{t}</div>'
+        f'<div class="tickmark" style="left:{100.0 * t / makespan:.4f}%">{t}</div>'
         for t in range(0, makespan + 1, step)
     )
-    return (
-        '<div class="gantt">'
-        '<div class="grow"><div class="glabel"></div><div class="track">'
-        + "".join(rows)
-        + '</div></div>'
-        '<div class="grow"><div class="glabel"></div><div class="ticks axis">'
-        + ticks
-        + "</div></div></div>"
-    )
+    return ('<div class="grow"><div class="glabel">time</div><div class="track">'
+            + "".join(blocks) + '</div></div>'
+            + '<div class="grow"><div class="glabel"></div><div class="ticks axisline">'
+            + ticks + "</div></div>")
 
 
-def _table(result):
-    head = (
-        "<tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Start</th>"
-        "<th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr>"
-    )
+def metrics_table(result):
+    """The per process metrics of one algorithm."""
     body = "".join(
-        f"<tr><td>{html.escape(r['name'])}</td><td>{r['arrival']}</td><td>{r['burst']}</td>"
-        f"<td>{r['start']}</td><td>{r['completion']}</td><td>{r['turnaround']}</td>"
-        f"<td>{r['waiting']}</td><td>{r['response']}</td></tr>"
-        for r in result.rows
+        f"<tr><td>{html.escape(row['name'])}</td><td>{row['arrival']}</td><td>{row['burst']}</td>"
+        f"<td>{row['start']}</td><td>{row['completion']}</td><td>{row['turnaround']}</td>"
+        f"<td>{row['waiting']}</td><td>{row['response']}</td></tr>"
+        for row in result.rows
     )
-    foot = (
-        f"<tr><td>Average</td><td></td><td></td><td></td><td></td>"
-        f"<td>{result.avg_turnaround:.2f}</td><td>{result.avg_waiting:.2f}</td>"
-        f"<td>{result.avg_response:.2f}</td></tr>"
+    foot = (f"<tr><td>average</td><td></td><td></td><td></td><td></td>"
+            f"<td>{result.average('turnaround'):.2f}</td><td>{result.average('waiting'):.2f}</td>"
+            f"<td>{result.average('response'):.2f}</td></tr>")
+    return ('<div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th><th>Burst</th>'
+            '<th>Start</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th>'
+            f"</tr></thead><tbody>{body}</tbody><tfoot>{foot}</tfoot></table></div>")
+
+
+def workload_table(processes):
+    body = "".join(
+        f"<tr><td>{html.escape(p.name)}</td><td>{p.arrival}</td><td>{p.burst}</td></tr>"
+        for p in processes
     )
-    return (
-        '<div class="tablewrap"><table><thead>'
-        + head
-        + "</thead><tbody>"
-        + body
-        + "</tbody><tfoot>"
-        + foot
-        + "</tfoot></table></div>"
+    total = sum(p.burst for p in processes)
+    return ('<div class="tablewrap"><table><thead><tr><th>Process</th><th>Arrival</th>'
+            f'<th>Burst</th></tr></thead><tbody>{body}</tbody>'
+            f'<tfoot><tr><td>total CPU time</td><td></td><td>{total}</td></tr></tfoot>'
+            "</table></div>")
+
+
+def summary_table(results):
+    body = "".join(
+        f"<tr><td>{html.escape(r.label)}</td><td>{r.average('waiting'):.2f}</td>"
+        f"<td>{r.average('turnaround'):.2f}</td><td>{r.average('response'):.2f}</td>"
+        f"<td>{r.utilization:.1f}%</td></tr>"
+        for r in results
+    )
+    return ('<div class="tablewrap"><table><thead><tr><th>Algorithm</th><th>Average waiting</th>'
+            '<th>Average turnaround</th><th>Average response</th><th>CPU utilization</th>'
+            f"</tr></thead><tbody>{body}</tbody></table></div>")
+
+
+def example_section(example):
+    """Everything the dashboard shows for one example."""
+    processes = example["processes"]
+    results = example["results"]
+    colours = process_colours(processes)
+    makespan = max(r.makespan for r in results)
+
+    chart = bar_chart(
+        [r.label for r in results],
+        [("Average waiting time", WAITING_COLOUR, [r.average("waiting") for r in results]),
+         ("Average turnaround time", TURNAROUND_COLOUR, [r.average("turnaround") for r in results])],
     )
 
+    cards = [
+        f'<h2>{html.escape(example["title"])}</h2>',
+        f'<p class="desc">{html.escape(example["description"])}</p>',
+        f'<div class="card"><h3>Workload</h3>{workload_table(processes)}</div>',
+        '<div class="card"><h3>Average waiting and turnaround time '
+        '<small>(the comparison the project asks for)</small></h3>' + chart + "</div>",
+        f'<div class="card"><h3>Summary</h3>{summary_table(results)}</div>',
+    ]
 
-def _kpi(result):
-    return (
-        '<div class="kpi">'
-        f"<h4>{html.escape(result.label)}</h4>"
-        f'<p class="big">{result.avg_waiting:.2f}<span>avg waiting</span></p>'
-        "<dl>"
-        f"<dt>Average turnaround</dt><dd>{result.avg_turnaround:.2f}</dd>"
-        f"<dt>Average response</dt><dd>{result.avg_response:.2f}</dd>"
-        f"<dt>CPU utilization</dt><dd>{result.cpu_utilization:.1f}%</dd>"
-        f"<dt>CPU dispatches</dt><dd>{result.dispatches}</dd>"
-        f"<dt>Total time (makespan)</dt><dd>{result.makespan}</dd>"
-        "</dl></div>"
-    )
-
-
-def write_dashboard(datasets, quantum_study, quantum_image, out_path, generated_at=""):
-    """Write the dashboard.
-
-    datasets           list of dicts: key, title, description, processes, results,
-                       comparison_image
-    quantum_study      list of RR results for different quantums (or None)
-    quantum_image      path of the quantum study figure (or None)
-    """
-    tabs = []
-    panels = []
-
-    for i, ds in enumerate(datasets):
-        key = ds["key"]
-        active = " active" if i == 0 else ""
-        tabs.append(
-            f'<button data-key="{html.escape(key)}" class="{active.strip()}">{html.escape(ds["title"])}</button>'
+    for result in results:
+        cards.append(
+            f'<div class="card"><h3>{html.escape(result.label)} &middot; Gantt chart</h3>'
+            + gantt(result, colours, makespan)
+            + '<h3 class="second">Process metrics</h3>'
+            + metrics_table(result)
+            + "</div>"
         )
+    return "<section>" + "".join(cards) + "</section>"
 
-        colors = process_colors(ds["processes"])
-        makespan = max(r.makespan for r in ds["results"])
 
-        blocks = [
-            f'<section class="panel{active}" id="panel-{html.escape(key)}">',
-            f'<h2>{html.escape(ds["title"])}</h2>',
-            f'<p class="desc">{html.escape(ds["description"])}</p>',
-            '<div class="kpis">' + "".join(_kpi(r) for r in ds["results"]) + "</div>",
-            '<div class="card"><h3>Average waiting and turnaround time '
-            '<small>(the comparison the project asks for)</small></h3>'
-            + _img_tag(ds["comparison_image"], "average waiting and turnaround time")
-            + "</div>",
-        ]
+def write_dashboard(examples, path, generated_at=""):
+    """Write the dashboard. examples is a list of dicts with title, description,
+    processes and results (one Result per algorithm)."""
+    body = "".join(example_section(example) for example in examples)
 
-        for res in ds["results"]:
-            blocks.append(
-                f'<div class="card"><h3>{html.escape(res.label)} &middot; Gantt chart</h3>'
-                + _gantt(res, ds["processes"], colors, makespan)
-                + "<h3 style='margin-top:18px'>Process metrics</h3>"
-                + _table(res)
-                + "</div>"
-            )
-
-        if ds.get("quantum_section") and quantum_study:
-            rows = "".join(
-                f"<tr><td>{r.quantum}</td><td>{r.avg_waiting:.2f}</td>"
-                f"<td>{r.avg_turnaround:.2f}</td><td>{r.avg_response:.2f}</td>"
-                f"<td>{r.context_switches}</td></tr>"
-                for r in quantum_study
-            )
-            blocks.append(
-                '<div class="card"><h3>Effect of the time quantum on Round Robin</h3>'
-                + (_img_tag(quantum_image, "time quantum study") if quantum_image else "")
-                + '<div class="tablewrap" style="margin-top:14px"><table><thead><tr>'
-                "<th>Quantum q</th><th>Avg waiting</th><th>Avg turnaround</th>"
-                "<th>Avg response</th><th>Context switches</th></tr></thead><tbody>"
-                + rows
-                + "</tbody></table></div></div>"
-            )
-
-        blocks.append("</section>")
-        panels.append("".join(blocks))
-
-    doc = f"""<!DOCTYPE html>
+    document = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -266,19 +229,17 @@ def write_dashboard(datasets, quantum_study, quantum_image, out_path, generated_
 <style>{CSS}</style>
 </head>
 <body>
-<header class="top"><div class="wrap">
+<header><div class="wrap">
 <h1>CPU Scheduling Simulator</h1>
-<p class="sub">FCFS &middot; SJN &middot; Round Robin &mdash; waiting time and turnaround time compared</p>
+<p class="sub">FCFS, SJN and Round Robin on the same processes, compared by waiting time and turnaround time</p>
 <p class="meta">Operating Systems course project &middot; generated {html.escape(generated_at)}</p>
 </div></header>
-<nav class="tabs wrap">{"".join(tabs)}</nav>
-<main class="wrap">{"".join(panels)}</main>
-<footer class="wrap">All numbers are produced by scheduler.py; the same code generated the report figures.</footer>
-<script>{JS}</script>
+<main class="wrap">{body}</main>
+<footer class="wrap">Every number on this page comes from scheduler.py.
+Run <code>python main.py</code> to rebuild it.</footer>
 </body>
 </html>
 """
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as fh:
-        fh.write(doc)
-    return out_path
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(document)
+    return path
