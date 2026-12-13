@@ -9,13 +9,13 @@ Run the simulator from the command line.
     python main.py --quantum 4         a different Round Robin quantum
 
 The run prints the metrics of every process, saves one CSV per example and
-writes output/dashboard.html.
+writes output/dashboard.html, the interactive page (it calculates in the
+browser, so it is the same page whatever the example is).
 """
 
 import argparse
 import csv
 import os
-from datetime import datetime
 
 import dashboard
 import examples
@@ -113,11 +113,7 @@ def main():
     keys = examples.keys() if args.dataset == "all" else [args.dataset]
     built = [run_example(key, args.quantum, args.outdir, args.algorithm) for key in keys]
 
-    path = dashboard.write_dashboard(
-        built,
-        os.path.join(args.outdir, "dashboard.html"),
-        generated_at=datetime.now().strftime("%d %B %Y, %H:%M"),
-    )
+    path = dashboard.write_dashboard(os.path.join(args.outdir, "dashboard.html"))
     print(f"\nDashboard written to {path}")
     print(f"CSV results in {os.path.join(args.outdir, 'results')}")
 
