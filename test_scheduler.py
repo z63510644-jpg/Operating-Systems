@@ -1,19 +1,33 @@
 """
 test_scheduler.py
 -----------------
-Tests for the three scheduling algorithms.
+Tests for the three scheduling algorithms and for the dashboard page.
 
 The expected timelines and averages below were worked out by hand. The Round
 Robin tests also compare the implementation with a second, independent
 simulation that runs the CPU one time unit at a time.
 
+The dashboard calculates in the browser, in scheduler.js, so the last tests
+check that the page is still one self contained file and that the JavaScript
+gives exactly the same answers as the Python (they need node, and are skipped
+when it is not installed).
+
 Run with:  python test_scheduler.py
 """
 
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
 import unittest
 
+import dashboard
 import examples
-from scheduler import Process, fcfs, sjn, round_robin
+from scheduler import Process, compare, fcfs, sjn, round_robin
+
+HERE = pathlib.Path(__file__).resolve().parent
 
 
 def tick_round_robin(processes, quantum):
@@ -157,6 +171,107 @@ class TestMetrics(unittest.TestCase):
         result = fcfs([Process("P1", 0, 4), Process("P2", 20, 3)])
         self.assertEqual(result.makespan, 23)
         self.assertAlmostEqual(result.utilization, 100.0 * 7 / 23)
+
+
+class TestThePage(unittest.TestCase):
+    """The dashboard is one static file: no server, no images, no internet."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        path = os.path.join(cls.folder.name, "dashboard.html")
+        dashboard.write_dashboard(path)
+        cls.page = pathlib.Path(path).read_text(encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def test_it_is_one_file_that_needs_nothing_else(self):
+        self.assertNotIn("<script src", self.page)
+        self.assertNotIn("<link", self.page)
+        self.assertNotIn("http://", self.page)
+        self.assertNotIn("https://", self.page)
+
+    def test_it_carries_the_three_algorithms_and_both_examples(self):
+        for function in ("function fcfs", "function sjn", "function roundRobin"):
+            self.assertIn(function, self.page)
+        for key in examples.keys():
+            self.assertIn(f'"{key}": {{', self.page)
+            for process in examples.get(key):
+                self.assertIn(f'"burst": {process.burst}', self.page)
+
+    def test_it_opens_with_an_empty_table(self):
+        self.assertIn('<tbody id="rows"></tbody>', self.page)
+        self.assertIn('id="fill-A"', self.page)
+
+    def test_the_default_quantum_matches_examples_py(self):
+        self.assertIn(f"const DEFAULT_QUANTUM = {examples.DEFAULT_QUANTUM};", self.page)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TestTheJavaScriptAgreesWithPython(unittest.TestCase):
+    """The page calculates in JavaScript; it must give the Python answers."""
+
+    HARNESS = """
+const scheduler = require(process.argv[2]);
+const workloads = JSON.parse(process.argv[3]);
+const quantum = Number(process.argv[4]);
+const out = {};
+for (const key of Object.keys(workloads)) {
+  out[key] = scheduler.compare(workloads[key], quantum).map((r) => ({
+    label: scheduler.label(r),
+    waiting: scheduler.average(r, "waiting"),
+    turnaround: scheduler.average(r, "turnaround"),
+    response: scheduler.average(r, "response"),
+    rows: r.rows,
+  }));
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+    def run_node(self, workloads, quantum):
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as handle:
+            handle.write(self.HARNESS)
+            path = handle.name
+        try:
+            done = subprocess.run(
+                [shutil.which("node"), path, str(HERE / "scheduler.js"),
+                 json.dumps(workloads), str(quantum)],
+                capture_output=True, text=True, check=True)
+        finally:
+            os.unlink(path)
+        return json.loads(done.stdout)
+
+    def test_both_examples_for_every_quantum(self):
+        workloads = {
+            key: [{"name": p.name, "arrival": p.arrival, "burst": p.burst} for p in examples.get(key)]
+            for key in examples.keys()
+        }
+        for quantum in (1, 2, 3, 4, 7):
+            answer = self.run_node(workloads, quantum)
+            for key in examples.keys():
+                python = compare(examples.get(key), quantum)
+                self.assertEqual(len(answer[key]), len(python))
+                for javascript, result in zip(answer[key], python):
+                    self.assertEqual(javascript["label"], result.label)
+                    self.assertAlmostEqual(javascript["waiting"], result.average("waiting"))
+                    self.assertAlmostEqual(javascript["turnaround"], result.average("turnaround"))
+                    self.assertAlmostEqual(javascript["response"], result.average("response"))
+                    for row, expected in zip(javascript["rows"], result.rows):
+                        self.assertEqual(row, expected)
+
+    def test_a_workload_with_idle_time(self):
+        workload = [{"name": "P1", "arrival": 5, "burst": 3},
+                    {"name": "P2", "arrival": 20, "burst": 1},
+                    {"name": "P3", "arrival": 20, "burst": 4}]
+        answer = self.run_node({"X": workload}, 2)["X"]
+        python = compare([Process(p["name"], p["arrival"], p["burst"]) for p in workload], 2)
+        for javascript, result in zip(answer, python):
+            self.assertEqual(javascript["label"], result.label)
+            self.assertAlmostEqual(javascript["turnaround"], result.average("turnaround"))
+            for row, expected in zip(javascript["rows"], result.rows):
+                self.assertEqual(row, expected)
 
 
 if __name__ == "__main__":
