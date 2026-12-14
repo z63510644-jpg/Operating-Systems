@@ -99,6 +99,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 
 .grid { display:grid; grid-template-columns:470px 1fr; gap:16px; align-items:start; }
 .grid.is-empty { grid-template-columns:minmax(0,1fr); }
+.grid.is-empty #processes { max-width:900px; margin:0 auto; }
 .wide { grid-column:1/-1; }
 .card {
   border-radius:26px; padding:19px 21px 20px;
@@ -130,6 +131,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
                      padding:2px 6px; border-radius:8px; cursor:pointer; transition:background .15s, color .15s; }
 .tbl button.remove:hover { background:rgba(217,32,43,.09); color:var(--red); }
 .cardhead { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.headtools { display:flex; align-items:center; gap:9px; flex-wrap:wrap; justify-content:flex-end; }
 .ctrls { display:flex; align-items:center; gap:7px; margin-top:15px; flex-wrap:wrap; }
 .btn { font:inherit; font-size:11px; font-weight:600; padding:6px 11px; border-radius:999px;
        cursor:pointer; color:inherit; border:1px solid rgba(255,255,255,.9);
@@ -166,13 +168,23 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .legend .k.bt { background:linear-gradient(90deg,#dbe8fa,#b9d3f6); }
 .takeaway { margin:14px 0 0; font-size:11.8px; line-height:1.5; color:var(--ink2); }
 .takeaway b { font-weight:600; color:var(--ink); }
-.compare-inner { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr); gap:26px; align-items:start; }
-.sub3 { margin:0 0 0; font-size:12px; font-weight:600; letter-spacing:.02em; }
-.hint.tight { margin:4px 0 10px; }
-.tbl.summary { font-size:11.8px; }
-.tbl.summary td { border-top:1px solid var(--line); padding:6px 7px; }
-.tbl.summary td.cn { font-weight:600; }
-.tbl.summary th .abbr { display:none; }
+/* one card per algorithm: its own numbers, its own Gantt, its own table */
+#cards { display:grid; gap:16px; }
+.acard-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; }
+.acard-head h2 { display:flex; align-items:center; gap:9px; }
+.acard-head .dot { width:8px; height:8px; border-radius:99px; background:var(--acc);
+                   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 17%, transparent); }
+.badge { font-size:9px; letter-spacing:.09em; text-transform:uppercase; font-weight:700;
+         color:color-mix(in srgb,var(--acc) 68%, #0b1220); background:color-mix(in srgb,var(--acc) 12%, #fff);
+         border:1px solid color-mix(in srgb,var(--acc) 28%, #fff); padding:3px 8px; border-radius:999px; }
+.acard-stats { display:flex; gap:20px; flex-wrap:wrap; }
+.stat { display:flex; flex-direction:column; gap:1px; }
+.stat b { font-size:14.5px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+.stat span { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink2); font-weight:600; }
+.ruler.solo { display:block; margin:16px 0 6px; }
+.ruler.solo .rtrack { display:block; width:100%; }
+.algocard .track, .algocard .seg { height:32px; }
+.algocard .mwrap { margin-top:14px; }
 
 /* the Gantt charts */
 .ruler, .grow2 { display:grid; grid-template-columns:122px 1fr; gap:14px; align-items:center; }
@@ -239,6 +251,8 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
   .compare-inner { grid-template-columns:1fr; gap:16px; }
   .sub3 { margin-top:2px; }
   .card { padding:15px 15px 16px; border-radius:22px; }
+  .cardhead { flex-wrap:wrap; gap:10px; }
+  .headtools { width:100%; justify-content:flex-start; }
   .ruler, .grow2 { grid-template-columns:62px 1fr; gap:9px; }
   .crow { grid-template-columns:64px 1fr 58px; gap:9px; }
   .cn { font-size:11px; }
@@ -282,11 +296,14 @@ PAGE = """<!DOCTYPE html>
   <section class="card" id="processes">
     <div class="cardhead">
       <h2>Your processes</h2>
-      <label class="q">Quantum <input id="quantum" type="text" inputmode="numeric" value="3"
-        aria-label="Round Robin time quantum"></label>
+      <div class="headtools">
+        <button class="btn" id="add" type="button">+ Add process</button>
+        <label class="q">Quantum <input id="quantum" type="text" inputmode="numeric" value="3"
+          aria-label="Round Robin time quantum"></label>
+      </div>
     </div>
     <p class="hint">Whole time units. A burst is at least 1. A smaller priority number means a
-    higher priority. Arrivals 22 and 25 are typed in like any other.</p>
+    higher priority. Arrivals need not start at 0 or be in order, and two processes may share one.</p>
     <table class="tbl input">
       <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Priority</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
@@ -294,18 +311,16 @@ PAGE = """<!DOCTYPE html>
     <div class="ctrls">
       <button class="btn" id="fill-A" type="button">Load example A</button>
       <button class="btn" id="fill-B" type="button">Load example B</button>
-      <button class="btn" id="add" type="button">+ Add process</button>
       <button class="btn ghost" id="clear" type="button">Clear all</button>
     </div>
   </section>
 
   <section class="card" id="compare"></section>
-  <section class="card wide" id="gantts"></section>
-  <section class="card wide" id="metrics"></section>
+  <section class="wide" id="cards"></section>
   <div class="wide" id="messages"></div>
 </main>
 
-<footer class="foot">
+<footer class="foot" id="foot">
   <span>Every number, bar and Gantt block above comes from the timeline this page just computed.</span>
   <span><code>python main.py</code> prints the same table in the terminal</span>
 </footer>
@@ -504,8 +519,7 @@ const quantumInput = document.getElementById("quantum");
 const messages = document.getElementById("messages");
 const algosEl = document.getElementById("algos");
 const compareEl = document.getElementById("compare");
-const ganttsEl = document.getElementById("gantts");
-const metricsEl = document.getElementById("metrics");
+const cardsEl = document.getElementById("cards");
 const board = document.getElementById("board");
 
 let selected = null;                               // which algorithm the metrics show
@@ -514,6 +528,16 @@ let lastRuns = [];                                 // the last computed results
 const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/* The next free P<n>, so an added row is P4 after P1, P2 and P3. */
+function nextName() {
+  let top = 0;
+  rowsBody.querySelectorAll(".name").forEach((input) => {
+    const match = /^p(\d+)$/i.exec(input.value.trim());
+    if (match) top = Math.max(top, Number(match[1]));
+  });
+  return "P" + (top + 1);
+}
+
 function addRow(values = {}) {
   const tr = document.createElement("tr");
   tr.innerHTML = '<td><input class="name" type="text" aria-label="Process name"></td>' +
@@ -521,7 +545,7 @@ function addRow(values = {}) {
     '<td><input class="burst" type="text" inputmode="numeric" aria-label="Burst time"></td>' +
     '<td><input class="priority" type="text" inputmode="numeric" aria-label="Priority"></td>' +
     '<td><button class="remove" type="button" title="Remove this process">&times;</button></td>';
-  tr.querySelector(".name").value = values.name || "";
+  tr.querySelector(".name").value = values.name || nextName();
   tr.querySelector(".arrival").value = values.arrival === undefined ? "" : values.arrival;
   tr.querySelector(".burst").value = values.burst === undefined ? "" : values.burst;
   tr.querySelector(".priority").value = values.priority === undefined ? "" : values.priority;
@@ -649,42 +673,16 @@ function drawCompare(runs, best, worst) {
 
   compareEl.innerHTML = `<h2>Average waiting &amp; turnaround</h2>
     <p class="hint">Same processes, five algorithms. Lower is better.</p>
-    <div class="compare-inner">
-    <div>
     <div class="chart">${rows}</div>
     <div class="legend"><span class="k bw"></span>waiting<span class="k bt"></span>turnaround</div>
     <p class="takeaway">Lowest average waiting: <b>${esc(label(best))}</b> at
     ${average(best, "waiting").toFixed(2)} &nbsp;&middot;&nbsp; highest: <b>${esc(label(worst))}</b> at
-    ${average(worst, "waiting").toFixed(2)}.</p>
-    </div>
-    <div>
-    <h3 class="sub3">The rest of the timeline</h3>
-    <p class="hint tight">Response is when a process first got the CPU. Throughput is processes per
-    time unit. A context switch is counted each time the CPU starts a run.</p>
-    <table class="tbl summary">
-      <thead><tr><th>Algorithm</th>
-        <th><span class="full">Response</span><span class="abbr">RT</span></th>
-        <th><span class="full">CPU</span><span class="abbr">CPU</span></th>
-        <th><span class="full">Throughput</span><span class="abbr">Thr</span></th>
-        <th><span class="full">Switches</span><span class="abbr">CS</span></th>
-      </tr></thead>
-      <tbody>${runs.map((r) => `
-        <tr data-a="${esc(r.algorithm)}">
-          <td class="cn">${esc(label(r))}</td>
-          <td>${average(r, "response").toFixed(2)}</td>
-          <td>${(100 * cpuUtilization(r)).toFixed(1)}%</td>
-          <td>${throughput(r).toFixed(3)}</td>
-          <td>${contextSwitches(r)}</td>
-        </tr>`).join("")}
-      </tbody>
-    </table>
-    </div>
-    </div>`;
+    ${average(worst, "waiting").toFixed(2)}.</p>`;
   grow(compareEl);
 }
 
-/* ---------- the Gantt charts: every block positioned from the computed timeline ---------- */
-function drawGantts(runs, best, colours) {
+/* ---------- one card per algorithm: its numbers, its Gantt, its table ---------- */
+function drawAlgoCards(runs, best, colours) {
   const span = Math.max(...runs.map((r) => r.timeline[r.timeline.length - 1].end), 1);
   const step = span <= 20 ? 2 : span <= 40 ? 5 : 10;
   let ticks = "";
@@ -692,7 +690,7 @@ function drawGantts(runs, best, colours) {
     ticks += `<span class="tick" style="left:${(100 * t) / span}%">${t}</span>`;
   }
 
-  const rows = runs.map((r) => {
+  cardsEl.innerHTML = runs.map((r) => {
     const blocks = r.timeline.map((b) => {
       const left = (100 * b.start) / span, width = (100 * (b.end - b.start)) / span;
       const style = `left:${left.toFixed(3)}%`;
@@ -706,41 +704,45 @@ function drawGantts(runs, best, colours) {
       return `<div class="seg${big}" style="${style};background:${colour}" data-w="${w}" ` +
              `title="${title}">${esc(b.name)}</div>`;
     }).join("");
-    return `<div class="grow2${r === best ? " is-best" : ""}" data-a="${esc(r.algorithm)}">
-      <span class="gname">${esc(label(r))}</span><span class="track">${blocks}</span></div>`;
+
+    const rows = r.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.arrival}</td>
+      <td>${x.burst}</td><td>${x.start}</td><td>${x.completion}</td>
+      <td>${x.turnaround}</td><td>${x.waiting}</td><td>${x.response}</td></tr>`).join("");
+
+    const badge = r === best ? `<span class="badge">lowest average waiting</span>` : "";
+    return `<section class="card algocard${r === best ? " is-best" : ""}"
+        data-a="${esc(r.algorithm)}" data-key="${esc(label(r))}">
+      <div class="acard-head">
+        <h2><i class="dot"></i>${esc(label(r))}${badge}</h2>
+        <div class="acard-stats">
+          <span class="stat"><b>${average(r, "waiting").toFixed(2)}</b><span>avg wait</span></span>
+          <span class="stat"><b>${average(r, "turnaround").toFixed(2)}</b><span>avg turnaround</span></span>
+          <span class="stat"><b>${average(r, "response").toFixed(2)}</b><span>avg response</span></span>
+          <span class="stat"><b>${(100 * cpuUtilization(r)).toFixed(1)}%</b><span>cpu</span></span>
+          <span class="stat"><b>${throughput(r).toFixed(3)}</b><span>throughput</span></span>
+          <span class="stat"><b>${contextSwitches(r)}</b><span>switches</span></span>
+        </div>
+      </div>
+      <div class="ruler solo"><span class="rtrack">${ticks}</span></div>
+      <div class="track">${blocks}</div>
+      <div class="mwrap"><table class="tbl metrics">
+        <thead><tr><th>Process</th>
+          <th><span class="full">Arrival</span><span class="abbr">Arr</span></th>
+          <th><span class="full">Burst</span><span class="abbr">Bst</span></th>
+          <th><span class="full">Start</span><span class="abbr">St</span></th>
+          <th><span class="full">Completion</span><span class="abbr">Cmp</span></th>
+          <th><span class="full">Turnaround</span><span class="abbr">TAT</span></th>
+          <th><span class="full">Waiting</span><span class="abbr">WT</span></th>
+          <th><span class="full">Response</span><span class="abbr">RT</span></th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td>average</td><td></td><td></td><td></td><td></td>
+          <td>${average(r, "turnaround").toFixed(2)}</td>
+          <td>${average(r, "waiting").toFixed(2)}</td>
+          <td>${average(r, "response").toFixed(2)}</td></tr></tfoot>
+      </table></div>
+    </section>`;
   }).join("");
-
-  ganttsEl.innerHTML = `<h2>Gantt charts, drawn from each result</h2>
-    <p class="hint">One row per algorithm on the same time axis. Nothing here is a stored picture:
-    every block is positioned from the timeline the page just computed.</p>
-    <div class="ruler"><span class="rlabel"></span><span class="rtrack">${ticks}</span></div>
-    ${rows}`;
-  grow(ganttsEl);
-}
-
-/* ---------- the metrics of the selected algorithm ---------- */
-function drawMetrics(run) {
-  const rows = run.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.arrival}</td>
-    <td>${x.burst}</td><td>${x.start}</td><td>${x.completion}</td>
-    <td>${x.turnaround}</td><td>${x.waiting}</td><td>${x.response}</td></tr>`).join("");
-  metricsEl.innerHTML = `<h2>${esc(label(run))} &middot; per-process metrics</h2>
-    <p class="hint">turnaround = completion &minus; arrival &nbsp;&middot;&nbsp;
-    waiting = turnaround &minus; burst &nbsp;&middot;&nbsp; response = first start &minus; arrival</p>
-    <div class="mwrap"><table class="tbl metrics">
-      <thead><tr><th>Process</th>
-        <th><span class="full">Arrival</span><span class="abbr">Arr</span></th>
-        <th><span class="full">Burst</span><span class="abbr">Bst</span></th>
-        <th><span class="full">Start</span><span class="abbr">St</span></th>
-        <th><span class="full">Completion</span><span class="abbr">Cmp</span></th>
-        <th><span class="full">Turnaround</span><span class="abbr">TAT</span></th>
-        <th><span class="full">Waiting</span><span class="abbr">WT</span></th>
-        <th><span class="full">Response</span><span class="abbr">RT</span></th></tr></thead>
-      <tbody>${rows}</tbody>
-      <tfoot><tr><td>average</td><td></td><td></td><td></td><td></td>
-        <td>${average(run, "turnaround").toFixed(2)}</td>
-        <td>${average(run, "waiting").toFixed(2)}</td>
-        <td>${average(run, "response").toFixed(2)}</td></tr></tfoot>
-    </table></div>`;
+  grow(cardsEl);
 }
 
 /* The colours of the processes, in the order they were typed. */
@@ -753,18 +755,11 @@ function render() {
   if (workload.empty) {
     lastRuns = [];
     selected = null;
-    [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
+    [compareEl, cardsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
     board.classList.add("is-empty");
-    document.getElementById("fill-A").hidden = true;
-    document.getElementById("fill-B").hidden = true;
     drawStripIdle();
-    messages.innerHTML = `<div class="card empty"><h2>Nothing scheduled yet</h2>
-      <p>Type an arrival, a burst and a priority in the table above, or open one of the two
-      examples. Every number below is calculated from whatever is in the table.</p>
-      <div class="ctrls">
-        <button class="btn" type="button" data-example="A">Load example A</button>
-        <button class="btn" type="button" data-example="B">Load example B</button>
-      </div></div>`;
+    messages.innerHTML = "";
+    document.getElementById("foot").hidden = true;
     return;
   }
 
@@ -773,41 +768,39 @@ function render() {
       workload.errors.map((e) => `<li>${esc(e)}</li>`).join("") +
       `</ul></div>`;
     algosEl.innerHTML = "";
-    [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
+    [compareEl, cardsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
     board.classList.add("is-empty");
     return;
   }
 
   messages.innerHTML = "";
+  document.getElementById("foot").hidden = false;
   board.classList.remove("is-empty");
-  document.getElementById("fill-A").hidden = false;
-  document.getElementById("fill-B").hidden = false;
-  [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = false; });
+  [compareEl, cardsEl].forEach((el) => { el.hidden = false; });
   const runs = compare(workload.processes, workload.quantum);
   const best = runs.reduce((a, b) => (average(b, "waiting") < average(a, "waiting") ? b : a));
   const worst = runs.reduce((a, b) => (average(b, "waiting") > average(a, "waiting") ? b : a));
   const colours = new Map(workload.processes.map((p, i) => [p.name, PALETTE[i % PALETTE.length]]));
 
   if (!selected || !runs.some((r) => label(r) === selected)) selected = label(best);
-  const chosen = runs.find((r) => label(r) === selected) || best;
 
   lastRuns = runs;
   drawStrip(runs, best);
   drawCompare(runs, best, worst);
-  drawGantts(runs, best, colours);
-  drawMetrics(chosen);
+  drawAlgoCards(runs, best, colours);
 }
 
-/* A press on one algorithm shows its metrics. Only the metrics card is redrawn,
-   so the charts stay still while the reader compares the five tables. */
+/* A press on one algorithm jumps to that algorithm's own card. */
 algosEl.addEventListener("click", (event) => {
   const button = event.target.closest(".algo");
   if (!button) return;
   if (!lastRuns.length) return;
   selected = button.dataset.key;
   algosEl.querySelectorAll(".algo").forEach((b) => b.classList.toggle("is-on", b === button));
-  const chosen = lastRuns.find((r) => label(r) === selected);
-  if (chosen) drawMetrics(chosen);
+  const card = Array.from(cardsEl.children).find((c) => c.dataset.key === selected);
+  if (!card) return;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
 });
 
 /* Wait for a pause in the typing, then draw again. */
