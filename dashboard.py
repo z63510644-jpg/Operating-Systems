@@ -783,10 +783,21 @@ function labelGantts() {
       }
       // too narrow for all three: the numbers go above the block, at its own edges, and
       // start numbers and end numbers keep to their own row so a shared edge stays readable
-      lifted.push({ text: s0, w: w0, x: left + 2, col, want: 0 });
-      lifted.push({ text: s1, w: w1, x: left + width - w1 - 2, col, want: 1 });
-      if (width >= wn + 8) seg.innerHTML = `<span class="nm2">${esc(nm)}</span>`;
-      else lifted.push({ text: nm, w: wn, x: left + width / 2 - wn / 2, col, want: 2 });
+      const clamp = (x, w) => Math.min(Math.max(x, 0), Math.max(px - w, 0));
+      const centre = (w) => clamp(left + width / 2 - w / 2, w);
+      if (width >= wn + 8 && width >= w0 + w1 + 30) {
+        // the two numbers still fit at the block's own edges, on the row above it
+        lifted.push({ text: s0, w: w0, x: clamp(left + 2, w0), col, want: 0 });
+        lifted.push({ text: s1, w: w1, x: clamp(left + width - w1 - 2, w1), col, want: 0 });
+        if (width >= wn + 8) seg.innerHTML = `<span class="nm2">${esc(nm)}</span>`;
+        else lifted.push({ text: nm, w: wn, x: centre(wn), col, want: 1 });
+      } else {
+        // too tight for two separate numbers: one compact label with its own two numbers
+        const text = width >= wn + 8 ? `${s0}-${s1}` : `${nm} ${s0}-${s1}`;
+        const wt = textWidth(text, font);
+        if (width >= wn + 8) seg.innerHTML = `<span class="nm2">${esc(nm)}</span>`;
+        lifted.push({ text, w: wt, x: centre(wt), col, want: 0 });
+      }
     });
 
     lifted.sort((a, b) => a.x - b.x || a.want - b.want);
