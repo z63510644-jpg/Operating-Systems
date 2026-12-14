@@ -747,21 +747,27 @@ function drawAlgoCards(runs, best, colours) {
    gets fewer numbers on the axis instead of overlapping ones, and a block only shows the
    text that fits in it. */
 function ticksFor(span, px) {
-  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
   let step = steps[steps.length - 1];
   for (const candidate of steps) {
-    const labels = Math.floor(span / candidate) + 1;
+    const labels = Math.floor(span / candidate) + 2;   // + the 0 and the last completion
     if ((px * candidate) / span >= 42 && labels <= 13) { step = candidate; break; }
   }
+  // the axis always ends on the last completion time of the chart, whatever the step
+  const marks = [];
+  for (let t = 0; t < span; t += step) marks.push(t);
+  if (marks.length > 1 && span - marks[marks.length - 1] < step * 0.6) marks.pop();
+  marks.push(span);
+
   let out = "";
-  for (let t = 0; t <= span; t += step) {
+  marks.forEach((t, i) => {
     const at = (100 * t) / span;
     let style;
-    if (t === 0) style = "left:0";
-    else if (t + step > span) style = `left:${at}%;transform:translateX(-100%)`;
+    if (i === 0) style = "left:0";
+    else if (i === marks.length - 1) style = `left:${at}%;transform:translateX(-100%)`;
     else style = `left:${at}%;transform:translateX(-50%)`;
     out += `<span class="tick" style="${style}">${t}</span>`;
-  }
+  });
   return out;
 }
 
