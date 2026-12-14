@@ -68,6 +68,37 @@ class Result:
         """The mean of one metric over all the processes."""
         return sum(row[metric] for row in self.rows) / len(self.rows)
 
+    @property
+    def span(self):
+        """From time 0 to the moment the last process finished."""
+        return self.timeline[-1][2] if self.timeline else 0
+
+    @property
+    def busy_time(self):
+        """The time the CPU was running a process, not idle."""
+        return sum(end - start for name, start, end in self.timeline if name is not None)
+
+    @property
+    def cpu_utilization(self):
+        """Busy time over the whole span, as a fraction between 0 and 1."""
+        return self.busy_time / self.span if self.span else 0.0
+
+    @property
+    def throughput(self):
+        """Processes completed per time unit."""
+        return len(self.rows) / self.span if self.span else 0.0
+
+    @property
+    def context_switches(self):
+        """How many times the CPU started a run: the number of runs minus one.
+
+        A run is one unbroken stretch on the CPU, so a process that keeps the
+        CPU through several Round Robin quanta is one run, and time spent idle
+        still costs a switch when a process comes back.
+        """
+        runs = sum(1 for name, start, end in self.timeline if name is not None)
+        return max(0, runs - 1)
+
 
 def _row(p, start, completion):
     """The metrics of one process. start is when it first got the CPU."""
@@ -81,6 +112,7 @@ def _row(p, start, completion):
         "completion": completion,
         "turnaround": turnaround,
         "waiting": turnaround - p.burst,
+        "response": start - p.arrival,
     }
 
 
@@ -253,7 +285,7 @@ def round_robin(processes, quantum=DEFAULT_QUANTUM):
         else:
             rows.append(_row(p, first_start[p.name], time))
 
-    return Result("RR", _in_input_order(rows, processes), timeline, quantum)
+    return Result("RR", _in_input_order(rows, processes), _merge(timeline), quantum)
 
 
 ALGORITHMS = {
