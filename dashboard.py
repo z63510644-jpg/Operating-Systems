@@ -164,6 +164,13 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .legend .k.bt { background:linear-gradient(90deg,#dbe8fa,#b9d3f6); }
 .takeaway { margin:14px 0 0; font-size:11.8px; line-height:1.5; color:var(--ink2); }
 .takeaway b { font-weight:600; color:var(--ink); }
+.compare-inner { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr); gap:26px; align-items:start; }
+.sub3 { margin:0 0 0; font-size:12px; font-weight:600; letter-spacing:.02em; }
+.hint.tight { margin:4px 0 10px; }
+.tbl.summary { font-size:11.8px; }
+.tbl.summary td { border-top:1px solid var(--line); padding:6px 7px; }
+.tbl.summary td.cn { font-weight:600; }
+.tbl.summary th .abbr { display:none; }
 
 /* the Gantt charts */
 .ruler, .grow2 { display:grid; grid-template-columns:122px 1fr; gap:14px; align-items:center; }
@@ -227,14 +234,18 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
   .algos { grid-template-columns:repeat(2,1fr); gap:8px; }
   .algo .val { font-size:20px; }
   .grid { grid-template-columns:1fr; gap:12px; }
+  .compare-inner { grid-template-columns:1fr; gap:16px; }
+  .sub3 { margin-top:2px; }
   .card { padding:15px 15px 16px; border-radius:22px; }
   .ruler, .grow2 { grid-template-columns:62px 1fr; gap:9px; }
   .crow { grid-template-columns:64px 1fr 58px; gap:9px; }
   .cn { font-size:11px; }
   .tbl.metrics { font-size:11px; }
   .tbl.metrics th { font-size:8.4px; letter-spacing:.04em; padding:0 3px 7px; }
-  .tbl.metrics th .full { display:none; }
-  .tbl.metrics th .abbr { display:inline; }
+  .tbl.metrics th .full, .tbl.summary th .full { display:none; }
+  .tbl.metrics th .abbr, .tbl.summary th .abbr { display:inline; }
+  .tbl.summary { font-size:11px; }
+  .tbl.metrics { font-size:10.2px; }
   .tbl.metrics td { padding:5px 3px; }
   .seg { font-size:0; }
   .seg.big { font-size:8.5px; }
@@ -316,7 +327,8 @@ const byArrival = (ps) => ps.map((p, i) => ({ p, i }))
 const metrics = (p, start, completion) => {
   const turnaround = completion - p.arrival;
   return { name: p.name, arrival: p.arrival, burst: p.burst, priority: p.priority,
-           start, completion, turnaround, waiting: turnaround - p.burst };
+           start, completion, turnaround, waiting: turnaround - p.burst,
+           response: start - p.arrival };
 };
 
 /* A result, with its rows back in the order the processes were typed. */
@@ -340,6 +352,15 @@ const merge = (timeline) => {
 
 const label = (r) => (r.quantum ? `${r.algorithm} (q=${r.quantum})` : r.algorithm);
 const average = (r, metric) => r.rows.reduce((sum, row) => sum + row[metric], 0) / r.rows.length;
+
+/* From time 0 to the moment the last process finished. */
+const spanOf = (r) => (r.timeline.length ? r.timeline[r.timeline.length - 1].end : 0);
+/* The time the CPU spent running a process rather than waiting for one. */
+const busyTime = (r) => r.timeline.reduce((sum, b) => sum + (b.name === null ? 0 : b.end - b.start), 0);
+const cpuUtilization = (r) => (spanOf(r) ? busyTime(r) / spanOf(r) : 0);
+const throughput = (r) => (spanOf(r) ? r.rows.length / spanOf(r) : 0);
+/* A run is one unbroken stretch on the CPU; the switches are the runs minus one. */
+const contextSwitches = (r) => Math.max(0, r.timeline.filter((b) => b.name !== null).length - 1);
 
 /* First Come First Serve: run in order of arrival, each one to the end. */
 function fcfs(ps) {
@@ -467,7 +488,7 @@ function roundRobin(ps, quantum) {
     if (left.get(p.name) > 0) queue.push(p);        // not finished: back of the queue
     else rows.push(metrics(p, first.get(p.name), time));
   }
-  return makeResult("RR", ps, rows, timeline, quantum);
+  return makeResult("RR", ps, rows, merge(timeline), quantum);
 }
 
 /* The five algorithms on the same processes. */
@@ -618,11 +639,37 @@ function drawCompare(runs, best, worst) {
 
   compareEl.innerHTML = `<h2>Average waiting &amp; turnaround</h2>
     <p class="hint">Same processes, five algorithms. Lower is better.</p>
+    <div class="compare-inner">
+    <div>
     <div class="chart">${rows}</div>
     <div class="legend"><span class="k bw"></span>waiting<span class="k bt"></span>turnaround</div>
     <p class="takeaway">Lowest average waiting: <b>${esc(label(best))}</b> at
     ${average(best, "waiting").toFixed(2)} &nbsp;&middot;&nbsp; highest: <b>${esc(label(worst))}</b> at
-    ${average(worst, "waiting").toFixed(2)}.</p>`;
+    ${average(worst, "waiting").toFixed(2)}.</p>
+    </div>
+    <div>
+    <h3 class="sub3">The rest of the timeline</h3>
+    <p class="hint tight">Response is when a process first got the CPU. Throughput is processes per
+    time unit. A context switch is counted each time the CPU starts a run.</p>
+    <table class="tbl summary">
+      <thead><tr><th>Algorithm</th>
+        <th><span class="full">Response</span><span class="abbr">RT</span></th>
+        <th><span class="full">CPU</span><span class="abbr">CPU</span></th>
+        <th><span class="full">Throughput</span><span class="abbr">Thr</span></th>
+        <th><span class="full">Switches</span><span class="abbr">CS</span></th>
+      </tr></thead>
+      <tbody>${runs.map((r) => `
+        <tr data-a="${esc(r.algorithm)}">
+          <td class="cn">${esc(label(r))}</td>
+          <td>${average(r, "response").toFixed(2)}</td>
+          <td>${(100 * cpuUtilization(r)).toFixed(1)}%</td>
+          <td>${throughput(r).toFixed(3)}</td>
+          <td>${contextSwitches(r)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+    </div>
+    </div>`;
   grow(compareEl);
 }
 
@@ -665,10 +712,10 @@ function drawGantts(runs, best, colours) {
 function drawMetrics(run) {
   const rows = run.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.arrival}</td>
     <td>${x.burst}</td><td>${x.start}</td><td>${x.completion}</td>
-    <td>${x.turnaround}</td><td>${x.waiting}</td></tr>`).join("");
+    <td>${x.turnaround}</td><td>${x.waiting}</td><td>${x.response}</td></tr>`).join("");
   metricsEl.innerHTML = `<h2>${esc(label(run))} &middot; per-process metrics</h2>
     <p class="hint">turnaround = completion &minus; arrival &nbsp;&middot;&nbsp;
-    waiting = turnaround &minus; burst</p>
+    waiting = turnaround &minus; burst &nbsp;&middot;&nbsp; response = first start &minus; arrival</p>
     <div class="mwrap"><table class="tbl metrics">
       <thead><tr><th>Process</th>
         <th><span class="full">Arrival</span><span class="abbr">Arr</span></th>
@@ -676,11 +723,13 @@ function drawMetrics(run) {
         <th><span class="full">Start</span><span class="abbr">St</span></th>
         <th><span class="full">Completion</span><span class="abbr">Cmp</span></th>
         <th><span class="full">Turnaround</span><span class="abbr">TAT</span></th>
-        <th><span class="full">Waiting</span><span class="abbr">WT</span></th></tr></thead>
+        <th><span class="full">Waiting</span><span class="abbr">WT</span></th>
+        <th><span class="full">Response</span><span class="abbr">RT</span></th></tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><td>average</td><td></td><td></td><td></td><td></td>
         <td>${average(run, "turnaround").toFixed(2)}</td>
-        <td>${average(run, "waiting").toFixed(2)}</td></tr></tfoot>
+        <td>${average(run, "waiting").toFixed(2)}</td>
+        <td>${average(run, "response").toFixed(2)}</td></tr></tfoot>
     </table></div>`;
 }
 
