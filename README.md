@@ -49,7 +49,7 @@ in any browser: it is complete on its own, with no server and no internet connec
 | `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
 | `main.py` | the command line: prints the tables, writes the page | 96 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 869 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 862 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -57,19 +57,20 @@ server has to calculate in the browser to follow what you type; the numbers are 
 
 ## The page
 
-* **It opens empty.** No numbers, no results: an empty table, the five algorithms at the top with no
-  averages yet, and a choice - type your own processes, or press **Load example A** or
-  **Load example B**.
+* **It opens with three empty rows.** P1, P2 and P3 are already named, and every arrival, burst and
+  priority box is blank; nothing is calculated and the five algorithms at the top show a dash. Type
+  your own numbers, or press **Load example A** or **Load example B**.
 * Type an arrival, a burst and a priority for each process; a burst must be a whole number of at
   least 1, and a row with both the arrival and the burst empty is ignored.
-* **Add process**, the **×** on a row and **Clear all** change the list. Clearing it brings the
-  empty page back.
+* **+ Add process**, next to the process table, adds P4, then P5 and so on; the **×** on a row
+  removes it, and **Clear all** goes back to the three blank rows.
 * The quantum box sets the Round Robin time quantum (3 by default).
 * The five algorithms stay at the top of the page, each with its average waiting time, so you can
-  see all five before you scroll.
-* The results follow as you type: the comparison bars and the summary of the four timeline
-  measures, then one Gantt row per algorithm on a shared time axis, then the per-process metrics of
-  the algorithm you pick in the strip.
+  see all five before you scroll; pressing one jumps to that algorithm's box.
+* The results follow as you type: first the comparison bars for waiting and turnaround, then one
+  box per algorithm, and inside each box everything that belongs to that algorithm - its six
+  numbers (average waiting, turnaround and response, CPU use, throughput, context switches), its
+  own Gantt row on the shared time axis, and its own per-process table.
 * Every number, bar and Gantt block is drawn from the timeline the page computed a moment earlier.
   Nothing on the page is a stored picture.
 * Anything that cannot be scheduled is reported instead of drawn: an empty or zero burst, a
