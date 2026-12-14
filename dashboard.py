@@ -98,6 +98,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .algo:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
 
 .grid { display:grid; grid-template-columns:470px 1fr; gap:16px; align-items:start; }
+.grid.is-empty { grid-template-columns:minmax(0,1fr); }
 .wide { grid-column:1/-1; }
 .card {
   border-radius:26px; padding:19px 21px 20px;
@@ -113,6 +114,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 
 /* the input table */
 .tbl { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.tbl.input { max-width:760px; }
 .tbl th { font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:600;
           text-align:right; padding:0 7px 8px; color:var(--ink2); }
 .tbl td { text-align:right; padding:4px 7px; border-top:1px solid var(--line); }
@@ -276,7 +278,7 @@ PAGE = """<!DOCTYPE html>
 
 <nav class="algos" id="algos" aria-label="The five algorithms"></nav>
 
-<main class="grid">
+<main class="grid" id="board">
   <section class="card" id="processes">
     <div class="cardhead">
       <h2>Your processes</h2>
@@ -504,6 +506,7 @@ const algosEl = document.getElementById("algos");
 const compareEl = document.getElementById("compare");
 const ganttsEl = document.getElementById("gantts");
 const metricsEl = document.getElementById("metrics");
+const board = document.getElementById("board");
 
 let selected = null;                               // which algorithm the metrics show
 let lastRuns = [];                                 // the last computed results
@@ -513,22 +516,19 @@ const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 function addRow(values = {}) {
   const tr = document.createElement("tr");
-  tr.innerHTML = '<td><input class="name" type="text" placeholder="P1"></td>' +
-    '<td><input class="arrival" type="text" inputmode="numeric" placeholder="0"></td>' +
-    '<td><input class="burst" type="text" inputmode="numeric" placeholder="5"></td>' +
-    '<td><input class="priority" type="text" inputmode="numeric" placeholder="0"></td>' +
+  tr.innerHTML = '<td><input class="name" type="text" aria-label="Process name"></td>' +
+    '<td><input class="arrival" type="text" inputmode="numeric" aria-label="Arrival time"></td>' +
+    '<td><input class="burst" type="text" inputmode="numeric" aria-label="Burst time"></td>' +
+    '<td><input class="priority" type="text" inputmode="numeric" aria-label="Priority"></td>' +
     '<td><button class="remove" type="button" title="Remove this process">&times;</button></td>';
   tr.querySelector(".name").value = values.name || "";
   tr.querySelector(".arrival").value = values.arrival === undefined ? "" : values.arrival;
   tr.querySelector(".burst").value = values.burst === undefined ? "" : values.burst;
-  tr.querySelector(".priority").value = values.priority === undefined ? "0" : values.priority;
+  tr.querySelector(".priority").value = values.priority === undefined ? "" : values.priority;
   rowsBody.appendChild(tr);
-  renumber();
 }
 
-const renumber = () => Array.from(rowsBody.querySelectorAll("tr")).forEach((tr, i) => {
-  tr.querySelector(".name").placeholder = "P" + (i + 1);
-});
+/* Rows carry no placeholder numbers: an empty page has to look empty. */
 
 /* One press fills the table with an example, and it stays editable. */
 function fillExample(key) {
@@ -622,6 +622,16 @@ function grow(root) {
   window.setTimeout(() => blocks.forEach((b) => {
     if (!b.style.width || b.style.width === "0px") b.style.width = b.dataset.w + "%";
   }), 900);
+}
+
+/* Before anything is typed the five tiles are still there, with no numbers in them. */
+function drawStripIdle() {
+  algosEl.innerHTML = ["FCFS", "SJN", "SRTN", "Priority", "RR"].map((name) => `
+    <button class="algo" data-a="${name}" data-key="${name}" type="button">
+      <span class="nm"><i class="dot"></i>${name}</span>
+      <span class="val">&mdash;</span>
+      <span class="unit">avg wait</span>
+    </button>`).join("");
 }
 
 /* ---------- the comparison: bars for waiting and turnaround ---------- */
@@ -741,15 +751,20 @@ function render() {
   const workload = readWorkload();
 
   if (workload.empty) {
-    messages.innerHTML = "";
-    algosEl.innerHTML = "";
-    compareEl.innerHTML = "";
-    ganttsEl.innerHTML = "";
-    metricsEl.innerHTML = "";
-    messages.innerHTML = `<div class="card empty"><h2>Nothing to schedule yet</h2>
-      <p>Type an arrival time and a burst time for each process above, or press
-      <strong>Load example A</strong> to fill in a sample workload. Everything is calculated here
-      in the page, so you can change any number and the results follow.</p></div>`;
+    lastRuns = [];
+    selected = null;
+    [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
+    board.classList.add("is-empty");
+    document.getElementById("fill-A").hidden = true;
+    document.getElementById("fill-B").hidden = true;
+    drawStripIdle();
+    messages.innerHTML = `<div class="card empty"><h2>Nothing scheduled yet</h2>
+      <p>Type an arrival, a burst and a priority in the table above, or open one of the two
+      examples. Every number below is calculated from whatever is in the table.</p>
+      <div class="ctrls">
+        <button class="btn" type="button" data-example="A">Load example A</button>
+        <button class="btn" type="button" data-example="B">Load example B</button>
+      </div></div>`;
     return;
   }
 
@@ -758,13 +773,16 @@ function render() {
       workload.errors.map((e) => `<li>${esc(e)}</li>`).join("") +
       `</ul></div>`;
     algosEl.innerHTML = "";
-    compareEl.innerHTML = "";
-    ganttsEl.innerHTML = "";
-    metricsEl.innerHTML = "";
+    [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = true; el.innerHTML = ""; });
+    board.classList.add("is-empty");
     return;
   }
 
   messages.innerHTML = "";
+  board.classList.remove("is-empty");
+  document.getElementById("fill-A").hidden = false;
+  document.getElementById("fill-B").hidden = false;
+  [compareEl, ganttsEl, metricsEl].forEach((el) => { el.hidden = false; });
   const runs = compare(workload.processes, workload.quantum);
   const best = runs.reduce((a, b) => (average(b, "waiting") < average(a, "waiting") ? b : a));
   const worst = runs.reduce((a, b) => (average(b, "waiting") > average(a, "waiting") ? b : a));
@@ -785,6 +803,7 @@ function render() {
 algosEl.addEventListener("click", (event) => {
   const button = event.target.closest(".algo");
   if (!button) return;
+  if (!lastRuns.length) return;
   selected = button.dataset.key;
   algosEl.querySelectorAll(".algo").forEach((b) => b.classList.toggle("is-on", b === button));
   const chosen = lastRuns.find((r) => label(r) === selected);
@@ -806,13 +825,16 @@ document.getElementById("clear").addEventListener("click", () => {
   selected = null;
   render();
 });
+messages.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-example]");
+  if (button) fillExample(button.dataset.example);
+});
 document.getElementById("fill-A").addEventListener("click", () => fillExample("A"));
 document.getElementById("fill-B").addEventListener("click", () => fillExample("B"));
 rowsBody.addEventListener("input", scheduleRender);
 rowsBody.addEventListener("click", (event) => {
   if (event.target.classList.contains("remove")) {
     event.target.closest("tr").remove();
-    renumber();
     render();
   }
 });
