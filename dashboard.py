@@ -197,10 +197,13 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .grow2.is-best .gname { color:var(--acc); }
 .track { position:relative; height:30px; border-radius:10px; background:rgba(15,23,42,.045);
          box-shadow:inset 0 1px 3px rgba(20,32,66,.07); overflow:hidden; }
-.seg { position:absolute; top:0; height:30px; display:flex; align-items:center; justify-content:center;
+.seg { white-space:nowrap; position:absolute; top:0; height:30px; display:flex; align-items:center; justify-content:center;
        font-size:10px; font-weight:700; color:#fff; overflow:hidden; border-radius:8px; width:0;
        box-shadow:inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.22),
                   0 4px 10px -6px rgba(20,32,66,.45); }
+.seg.two { flex-direction:column; gap:0; line-height:1.05; }
+.seg .sn { font-size:10px; white-space:nowrap; }
+.seg .sr { font-size:8.5px; font-weight:600; opacity:.94; letter-spacing:0; white-space:nowrap; }
 .seg.p1 { background:linear-gradient(180deg, color-mix(in srgb,var(--p1) 82%, #fff), var(--p1)); }
 .seg.p2 { background:linear-gradient(180deg, color-mix(in srgb,var(--p2) 82%, #fff), var(--p2)); }
 .seg.p3 { background:linear-gradient(180deg, color-mix(in srgb,var(--p3) 82%, #fff), var(--p3)); }
@@ -224,6 +227,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .card.empty { background:rgba(255,255,255,.42); box-shadow:none; border:1px dashed rgba(15,23,42,.16); color:var(--ink2); }
 .card.empty h2 { font-size:15px; color:var(--ink); }
 .card.empty p { margin:6px 0 0; font-size:12.5px; max-width:620px; }
+.foot[hidden] { display:none; }
 .foot { margin-top:18px; font-size:11px; color:var(--ink2); display:flex; justify-content:space-between; gap:16px; }
 .foot code { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:10.5px; }
 
@@ -263,8 +267,9 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
   .tbl.summary { font-size:11px; }
   .tbl.metrics { font-size:10.2px; }
   .tbl.metrics td { padding:5px 3px; }
-  .seg { font-size:0; }
-  .seg.big { font-size:8.5px; }
+  .seg { font-size:9.5px; }
+  .seg .sn { font-size:9.5px; }
+  .seg .sr { font-size:8px; }
   .foot { flex-direction:column; gap:6px; }
 }
 """
@@ -684,25 +689,17 @@ function drawCompare(runs, best, worst) {
 /* ---------- one card per algorithm: its numbers, its Gantt, its table ---------- */
 function drawAlgoCards(runs, best, colours) {
   const span = Math.max(...runs.map((r) => r.timeline[r.timeline.length - 1].end), 1);
-  const step = span <= 20 ? 2 : span <= 40 ? 5 : 10;
-  let ticks = "";
-  for (let t = 0; t <= span; t += step) {
-    ticks += `<span class="tick" style="left:${(100 * t) / span}%">${t}</span>`;
-  }
 
   cardsEl.innerHTML = runs.map((r) => {
     const blocks = r.timeline.map((b) => {
       const left = (100 * b.start) / span, width = (100 * (b.end - b.start)) / span;
-      const style = `left:${left.toFixed(3)}%`;
       const w = width.toFixed(3);
-      if (b.name === null) {
-        return `<div class="seg idle${width >= 9 ? " big" : ""}" style="${style}" data-w="${w}">idle</div>`;
-      }
-      const colour = colours.get(b.name) || "var(--p1)";
-      const big = width >= 9 ? " big" : "";
-      const title = `${esc(b.name)}: ${b.start} to ${b.end}`;
-      return `<div class="seg${big}" style="${style};background:${colour}" data-w="${w}" ` +
-             `title="${title}">${esc(b.name)}</div>`;
+      const nm = b.name === null ? "idle" : b.name;
+      const rg = `${b.start}-${b.end}`;
+      const colour = b.name === null ? "" : `background:${colours.get(b.name) || "var(--p1)"};`;
+      const cls = b.name === null ? "seg idle" : "seg";
+      return `<div class="${cls}" style="left:${left.toFixed(3)}%;${colour}" data-w="${w}" ` +
+             `data-nm="${esc(nm)}" data-rg="${rg}" title="${esc(nm)}: ${b.start} to ${b.end}"></div>`;
     }).join("");
 
     const rows = r.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.arrival}</td>
@@ -723,7 +720,7 @@ function drawAlgoCards(runs, best, colours) {
           <span class="stat"><b>${contextSwitches(r)}</b><span>switches</span></span>
         </div>
       </div>
-      <div class="ruler solo"><span class="rtrack">${ticks}</span></div>
+      <div class="ruler solo"><span class="rtrack" data-span="${span}"></span></div>
       <div class="track">${blocks}</div>
       <div class="mwrap"><table class="tbl metrics">
         <thead><tr><th>Process</th>
@@ -742,7 +739,55 @@ function drawAlgoCards(runs, best, colours) {
       </table></div>
     </section>`;
   }).join("");
+  labelGantts();
   grow(cardsEl);
+}
+
+/* The axis and the labels are written from the width the Gantt actually got, so a phone
+   gets fewer numbers on the axis instead of overlapping ones, and a block only shows the
+   text that fits in it. */
+function ticksFor(span, px) {
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+  let step = steps[steps.length - 1];
+  for (const candidate of steps) {
+    const labels = Math.floor(span / candidate) + 1;
+    if ((px * candidate) / span >= 42 && labels <= 13) { step = candidate; break; }
+  }
+  let out = "";
+  for (let t = 0; t <= span; t += step) {
+    const at = (100 * t) / span;
+    let style;
+    if (t === 0) style = "left:0";
+    else if (t + step > span) style = `left:${at}%;transform:translateX(-100%)`;
+    else style = `left:${at}%;transform:translateX(-50%)`;
+    out += `<span class="tick" style="${style}">${t}</span>`;
+  }
+  return out;
+}
+
+function labelGantts() {
+  cardsEl.querySelectorAll(".rtrack[data-span]").forEach((track) => {
+    const span = Number(track.dataset.span) || 1;
+    track.innerHTML = ticksFor(span, track.getBoundingClientRect().width);
+  });
+  cardsEl.querySelectorAll(".track").forEach((track) => {
+    const px = track.getBoundingClientRect().width;
+    track.querySelectorAll(".seg").forEach((seg) => {
+      const width = (px * Number(seg.dataset.w)) / 100;
+      const nm = seg.dataset.nm, rg = seg.dataset.rg;
+      seg.classList.remove("two");
+      if (width >= 48) {
+        seg.textContent = `${nm} ${rg}`;
+      } else if (width >= 22) {
+        seg.innerHTML = `<span class="sn">${esc(nm)}</span><span class="sr">${rg}</span>`;
+        seg.classList.add("two");
+      } else if (width >= 14) {
+        seg.textContent = rg;
+      } else {
+        seg.textContent = "";
+      }
+    });
+  });
 }
 
 /* The colours of the processes, in the order they were typed. */
@@ -801,6 +846,13 @@ algosEl.addEventListener("click", (event) => {
   if (!card) return;
   const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+});
+
+/* A narrower window means fewer axis numbers and shorter block labels. */
+let relabelTimer = 0;
+window.addEventListener("resize", () => {
+  window.clearTimeout(relabelTimer);
+  relabelTimer = window.setTimeout(() => { if (lastRuns.length) labelGantts(); }, 120);
 });
 
 /* Wait for a pause in the typing, then draw again. */
