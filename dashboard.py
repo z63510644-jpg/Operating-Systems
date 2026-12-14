@@ -693,7 +693,12 @@ function drawAlgoCards(runs, best, colours) {
 
   cardsEl.innerHTML = runs.map((r) => {
     const blocks = r.timeline.map((b) => {
-      const left = (100 * b.start) / span, width = (100 * (b.end - b.start)) / span;
+      // both edges come from the block's own times, and the width is the distance between
+      // the two rounded edges, so neighbouring blocks share an edge exactly and a chart
+      // split into thousands of pieces still adds up to 100%
+      const left = Number(((100 * b.start) / span).toFixed(3));
+      const right = Number(((100 * b.end) / span).toFixed(3));
+      const width = Number((right - left).toFixed(3));
       const w = width.toFixed(3);
       const idle = b.name === null;
       const nm = idle ? "idle" : b.name;
