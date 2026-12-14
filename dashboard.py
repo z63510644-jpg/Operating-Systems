@@ -199,10 +199,6 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
        font-size:10px; font-weight:700; color:#fff; overflow:hidden; border-radius:8px; width:0;
        box-shadow:inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.22),
                   0 4px 10px -6px rgba(20,32,66,.45); }
-.seg.two { flex-direction:column; gap:0; line-height:1.05; }
-.seg.rgonly { font-size:9px; }
-.seg .sn { font-size:10px; white-space:nowrap; }
-.seg .sr { font-size:8.5px; font-weight:600; opacity:.94; letter-spacing:0; white-space:nowrap; }
 .seg.p1 { background:linear-gradient(180deg, color-mix(in srgb,var(--p1) 82%, #fff), var(--p1)); }
 .seg.p2 { background:linear-gradient(180deg, color-mix(in srgb,var(--p2) 82%, #fff), var(--p2)); }
 .seg.p3 { background:linear-gradient(180deg, color-mix(in srgb,var(--p3) 82%, #fff), var(--p3)); }
@@ -266,9 +262,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
   .tbl.summary { font-size:11px; }
   .tbl.metrics { font-size:10.2px; }
   .tbl.metrics td { padding:5px 3px; }
-  .seg { font-size:9.5px; }
-  .seg .sn { font-size:9.5px; }
-  .seg .sr { font-size:8px; }
+  .glane span { font-size:9.5px; }
   .foot { flex-direction:column; gap:6px; }
 }
 """
@@ -743,52 +737,43 @@ function drawAlgoCards(runs, best, colours) {
   grow(cardsEl);
 }
 
-/* There is no ruler. Every block carries its own from-to, written from the width the
-   block actually got: the full label inside when there is room, the range alone in a
-   narrow block, and a label in the lane above the track when even the range will not
-   fit. Lane labels are packed into rows so two of them can never touch. */
+/* There is no ruler, and no text inside the blocks: every block's from-to sits above
+   the block, in that process's colour, and the block itself stays empty. Labels are
+   packed into rows from the width the chart actually got, so two of them can never
+   touch at any window size. */
 function labelGantts() {
   cardsEl.querySelectorAll(".gwrap").forEach((wrap) => {
     const track = wrap.querySelector(".track");
     const lane = wrap.querySelector(".glane");
     const px = track.getBoundingClientRect().width;
-    const outside = [];
+
+    const items = [];
     track.querySelectorAll(".seg").forEach((seg) => {
+      if (seg.textContent) seg.textContent = "";
       const width = (px * Number(seg.dataset.w)) / 100;
       const left = (px * Number(seg.dataset.l)) / 100;
-      const nm = seg.dataset.nm, rg = seg.dataset.rg;
-      seg.classList.remove("two", "rgonly");
-      if (width >= 56) {
-        seg.textContent = `${nm} ${rg}`;
-      } else if (width >= 32) {
-        seg.innerHTML = `<span class="sn">${esc(nm)}</span><span class="sr">${esc(rg)}</span>`;
-        seg.classList.add("two");
-      } else if (width >= 26) {
-        seg.textContent = rg;
-        seg.classList.add("rgonly");
-      } else {
-        seg.textContent = "";
-        outside.push({ cx: left + width / 2, text: `${nm} ${rg}`, col: seg.dataset.col });
-      }
+      const text = `${seg.dataset.nm} ${seg.dataset.rg}`;
+      const w = text.length * 5.9 + 8;
+      items.push({
+        text, col: seg.dataset.col, w,
+        x: Math.min(Math.max(left + width / 2 - w / 2, 0), Math.max(px - w, 0)),
+      });
     });
 
-    // pack the outside labels into rows, top row first, so no two can overlap
     const rows = [];
-    const placed = outside.map((item) => {
-      const w = item.text.length * 5.9 + 8;
-      let row = rows.findIndex((right) => item.cx - w / 2 > right + 6);
+    const placed = items.map((item) => {
+      let row = rows.findIndex((right) => item.x > right + 6);
       if (row < 0) { row = rows.length; rows.push(-1e9); }
-      rows[row] = item.cx + w / 2;
-      return { ...item, w, row };
+      rows[row] = item.x + item.w;
+      return { ...item, row };
     });
+
     const rowCount = rows.length;
     wrap.style.paddingTop = rowCount ? `${rowCount * 13 + 5}px` : "0px";
     lane.style.height = rowCount ? `${rowCount * 13}px` : "0px";
-    lane.innerHTML = placed.map((item) => {
-      const at = Math.min(Math.max(item.cx - item.w / 2, 0), Math.max(px - item.w, 0));
-      return `<span style="left:${at.toFixed(1)}px;top:${item.row * 13}px;color:${item.col}">` +
-             `${esc(item.text)}</span>`;
-    }).join("");
+    lane.innerHTML = placed.map((item) =>
+      `<span style="left:${item.x.toFixed(1)}px;top:${item.row * 13}px;color:${item.col}">` +
+      `${esc(item.text)}</span>`).join("");
   });
 }
 
@@ -850,8 +835,8 @@ algosEl.addEventListener("click", (event) => {
   card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
 });
 
-/* A narrower window means shorter block labels, or a lane label when even the range
-   will not fit inside the block. */
+/* A narrower window means the labels above the blocks need more rows, so they are
+   re-packed from the new width. */
 let relabelTimer = 0;
 window.addEventListener("resize", () => {
   window.clearTimeout(relabelTimer);
