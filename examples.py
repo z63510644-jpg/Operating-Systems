@@ -16,14 +16,14 @@ from scheduler import Process
 
 EXAMPLES = {
     "A": {
-        "title": "Example A - all processes arrive together",
-        "processes": [("P1", 0, 8, 3), ("P2", 0, 4, 4), ("P3", 0, 9, 2),
-                      ("P4", 0, 5, 5), ("P5", 0, 2, 1)],
+        "title": "Example A - short jobs mixed with long ones",
+        "processes": [("P1", 0, 7, 3), ("P2", 3, 4, 2), ("P3", 5, 2, 5),
+                      ("P4", 9, 6, 1), ("P5", 14, 3, 4)],
     },
     "B": {
-        "title": "Example B - staggered arrivals",
-        "processes": [("P1", 0, 7, 3), ("P2", 2, 4, 2), ("P3", 4, 1, 5),
-                      ("P4", 5, 4, 1), ("P5", 8, 3, 4)],
+        "title": "Example B - two processes arrive together, and the CPU idles",
+        "processes": [("P1", 0, 5, 2), ("P2", 6, 9, 1), ("P3", 6, 3, 4),
+                      ("P4", 10, 4, 3), ("P5", 18, 2, 5)],
     },
 }
 
