@@ -10,7 +10,7 @@ Round Robin on the same processes and compare them by waiting time and turnaroun
 | # | What the project asks for | Where it is |
 | --- | --- | --- |
 | 1 | Implement the scheduling algorithms | `scheduler.py`: `fcfs()`, `sjn()`, `srtn()`, `priority_scheduling()`, `round_robin()` |
-| 2 | Compare them by waiting time and turnaround time | the comparison chart and table in the page; `print_comparison()` in the terminal |
+| 2 | Compare them by waiting time and turnaround time | the comparison bars and the summary table in the page; `print_comparison()` in the terminal |
 | 3 | Use C, C++, Java or Python | Python 3, standard library only, nothing to install |
 | 4 | Show the execution of each algorithm with examples | example A and example B, one press on the page or `--dataset` in the terminal; every algorithm gets its Gantt chart and its metrics table |
 | 5 | Graphs of the waiting and turnaround times | the comparison bars in the page, one bar pair per algorithm |
@@ -39,17 +39,17 @@ python main.py --quantum 4         # another Round Robin time quantum
 ```
 
 `main.py` prints the metrics table, the averages and the Gantt chart of every algorithm, then the
-comparison table, and writes `output/dashboard.html`. Open that file in any browser: it is complete
-on its own, with no server and no internet connection.
+comparison table with the four timeline measures, and writes `output/dashboard.html`. Open that file
+in any browser: it is complete on its own, with no server and no internet connection.
 
 ## The four files
 
 | File | Its one job | Lines |
 | --- | --- | --- |
-| `scheduler.py` | `Process`, `Result` and the five algorithms | 271 |
+| `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
-| `main.py` | the command line: prints the tables, writes the page | 90 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 713 |
+| `main.py` | the command line: prints the tables, writes the page | 96 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 847 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -65,8 +65,9 @@ server has to calculate in the browser to follow what you type; the numbers are 
 * The quantum box sets the Round Robin time quantum (3 by default).
 * The five algorithms stay at the top of the page, each with its average waiting time, so you can
   see all five before you scroll.
-* The results follow as you type: the comparison bars, then one Gantt row per algorithm on a shared
-  time axis, then the per-process metrics of the algorithm you pick in the strip.
+* The results follow as you type: the comparison bars and the summary of the four timeline
+  measures, then one Gantt row per algorithm on a shared time axis, then the per-process metrics of
+  the algorithm you pick in the strip.
 * Every number, bar and Gantt block is drawn from the timeline the page computed a moment earlier.
   Nothing on the page is a stored picture.
 * Anything that cannot be scheduled is reported instead of drawn: an empty or zero burst, a
@@ -80,8 +81,18 @@ For a process that arrives at time A and needs B units of CPU time:
 * **completion** - the time it finished
 * **turnaround** = completion - arrival
 * **waiting** = turnaround - burst (the time it spent in the ready queue)
+* **response** = the time it first got the CPU - arrival
 
-The averages of those two are what the algorithms are compared by.
+And for one run of one algorithm, read off the same timeline:
+
+* **CPU utilization** = the time the CPU was running a process / the whole span, from time 0 to the
+  last completion
+* **throughput** = processes completed / the whole span, in processes per time unit
+* **context switches** = the number of runs minus one, where a run is one unbroken stretch on the
+  CPU. A process that keeps the CPU through several Round Robin quanta is one run, and time spent
+  idle still costs a switch when a process comes back.
+
+The averages of waiting, turnaround and response are what the algorithms are compared by.
 
 ## The two examples
 
@@ -92,37 +103,45 @@ The averages of those two are what the algorithms are compared by.
 
 ## The results (time units)
 
-Example A:
+Example A, span 28:
 
-| Algorithm | Average waiting | Average turnaround |
-| --- | --- | --- |
-| FCFS | 13.40 | 19.00 |
-| SJN | 7.60 | 13.20 |
-| SRTN | 7.60 | 13.20 |
-| Priority | 11.00 | 16.60 |
-| Round Robin (q=3) | 16.00 | 21.60 |
+| Algorithm | Avg waiting | Avg turnaround | Avg response | CPU | Throughput | Switches |
+| --- | --- | --- | --- | --- | --- | --- |
+| FCFS | 13.40 | 19.00 | 13.40 | 100% | 0.179 | 4 |
+| SJN | 7.60 | 13.20 | 7.60 | 100% | 0.179 | 4 |
+| SRTN | 7.60 | 13.20 | 7.60 | 100% | 0.179 | 4 |
+| Priority | 11.00 | 16.60 | 11.00 | 100% | 0.179 | 4 |
+| Round Robin (q=3) | 16.00 | 21.60 | 6.00 | 100% | 0.179 | 10 |
 
-Example B:
+Example B, span 19:
 
-| Algorithm | Average waiting | Average turnaround |
-| --- | --- | --- |
-| FCFS | 5.40 | 9.20 |
-| SJN | 4.40 | 8.20 |
-| SRTN | 3.60 | 7.40 |
-| Priority | 6.40 | 10.20 |
-| Round Robin (q=3) | 8.00 | 11.80 |
+| Algorithm | Avg waiting | Avg turnaround | Avg response | CPU | Throughput | Switches |
+| --- | --- | --- | --- | --- | --- | --- |
+| FCFS | 5.40 | 9.20 | 5.40 | 100% | 0.263 | 4 |
+| SJN | 4.40 | 8.20 | 4.40 | 100% | 0.263 | 4 |
+| SRTN | 3.60 | 7.40 | 1.00 | 100% | 0.263 | 6 |
+| Priority | 6.40 | 10.20 | 6.40 | 100% | 0.263 | 4 |
+| Round Robin (q=3) | 8.00 | 11.80 | 3.40 | 100% | 0.263 | 8 |
 
 In example A every process is already waiting at time 0, so there is nothing for SRTN to preempt:
 it produces exactly the same schedule as SJN. Example B is where they part, because P3 and P4
 arrive while P1 is still running.
 
-In example B, SJN gives the lowest average waiting time of the four that do not preempt, SRTN beats
-it because it can interrupt P1 as soon as the short P3 arrives, and Round Robin is the worst of the
-five because six short slices keep pushing the long process back in the queue. FCFS in example A
-shows the convoy effect: the short P5 waits 26 units because it is last in the queue.
+Three things these tables show:
+
+* **Response is not waiting.** In Round Robin the average waiting is the worst of the five (16.00 in
+  example A) while the average response is among the best (6.00), because a process gets the CPU
+  quickly but is then pushed back in the queue again and again. In FCFS, SJN and Priority, which
+  never interrupt, response equals waiting for every process.
+* **CPU utilization is 100% in both examples** because no process ever has to wait for work: the
+  arrivals and the bursts fill the timeline from 0 to the last completion. Type a gap, such as
+  arrivals 0 and 22 with nothing in between, and the figure drops.
+* **Round Robin switches the most.** Ten switches in example A against four for the others: every
+  quantum boundary is a switch, which is the price of the quick response it buys.
 
 ## Assumptions
 
 One CPU, no I/O, burst times known in advance, whole time units, and context switches that cost
-nothing. Priority is non-preemptive and a smaller number means a higher priority. These are the
-usual assumptions of a first course in operating systems.
+nothing (they are counted, not charged to the timeline). Priority is non-preemptive and a smaller
+number means a higher priority. These are the usual assumptions of a first course in operating
+systems.
