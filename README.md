@@ -49,7 +49,7 @@ in any browser: it is complete on its own, with no server and no internet connec
 | `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
 | `main.py` | the command line: prints the tables, writes the page | 96 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 847 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 869 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -57,11 +57,13 @@ server has to calculate in the browser to follow what you type; the numbers are 
 
 ## The page
 
-* It opens empty. Type an arrival, a burst and a priority for each process; a burst must be a
-  whole number of at least 1, and a row with both the arrival and the burst empty is ignored.
-* **Load example A** or **Load example B** fills the table in one press, and every number stays
-  editable.
-* **Add process**, the **×** on a row and **Clear all** change the list.
+* **It opens empty.** No numbers, no results: an empty table, the five algorithms at the top with no
+  averages yet, and a choice - type your own processes, or press **Load example A** or
+  **Load example B**.
+* Type an arrival, a burst and a priority for each process; a burst must be a whole number of at
+  least 1, and a row with both the arrival and the burst empty is ignored.
+* **Add process**, the **×** on a row and **Clear all** change the list. Clearing it brings the
+  empty page back.
 * The quantum box sets the Round Robin time quantum (3 by default).
 * The five algorithms stay at the top of the page, each with its average waiting time, so you can
   see all five before you scroll.
@@ -98,46 +100,47 @@ The averages of waiting, turnaround and response are what the algorithms are com
 
 | Example | Processes (arrival, burst, priority) | What it shows |
 | --- | --- | --- |
-| A | P1(0,8,3) P2(0,4,4) P3(0,9,2) P4(0,5,5) P5(0,2,1) | every process arrives at time 0, so the algorithms differ only in the order they pick |
-| B | P1(0,7,3) P2(2,4,2) P3(4,1,5) P4(5,4,1) P5(8,3,4) | the processes arrive while the simulation runs, so the ready queue changes |
+| A | P1(0,7,3) P2(3,4,2) P3(5,2,5) P4(9,6,1) P5(14,3,4) | arrivals spread over 14 units and bursts from 2 to 7, so every algorithm picks a different order |
+| B | P1(0,5,2) P2(6,9,1) P3(6,3,4) P4(10,4,3) P5(18,2,5) | two processes arrive together at 6, one arrives while another runs, and the CPU idles between 5 and 6 |
 
 ## The results (time units)
 
-Example A, span 28:
+Example A, span 22:
 
 | Algorithm | Avg waiting | Avg turnaround | Avg response | CPU | Throughput | Switches |
 | --- | --- | --- | --- | --- | --- | --- |
-| FCFS | 13.40 | 19.00 | 13.40 | 100% | 0.179 | 4 |
-| SJN | 7.60 | 13.20 | 7.60 | 100% | 0.179 | 4 |
-| SRTN | 7.60 | 13.20 | 7.60 | 100% | 0.179 | 4 |
-| Priority | 11.00 | 16.60 | 11.00 | 100% | 0.179 | 4 |
-| Round Robin (q=3) | 16.00 | 21.60 | 6.00 | 100% | 0.179 | 10 |
+| FCFS | 3.80 | 8.20 | 3.80 | 100% | 0.227 | 4 |
+| SJN | 3.40 | 7.80 | 3.40 | 100% | 0.227 | 4 |
+| SRTN | 3.00 | 7.40 | 2.40 | 100% | 0.227 | 5 |
+| Priority | 4.80 | 9.20 | 4.80 | 100% | 0.227 | 4 |
+| Round Robin (q=3) | 5.40 | 9.80 | 1.80 | 100% | 0.227 | 8 |
 
-Example B, span 19:
+Example B, span 24:
 
 | Algorithm | Avg waiting | Avg turnaround | Avg response | CPU | Throughput | Switches |
 | --- | --- | --- | --- | --- | --- | --- |
-| FCFS | 5.40 | 9.20 | 5.40 | 100% | 0.263 | 4 |
-| SJN | 4.40 | 8.20 | 4.40 | 100% | 0.263 | 4 |
-| SRTN | 3.60 | 7.40 | 1.00 | 100% | 0.263 | 6 |
-| Priority | 6.40 | 10.20 | 6.40 | 100% | 0.263 | 4 |
-| Round Robin (q=3) | 8.00 | 11.80 | 3.40 | 100% | 0.263 | 8 |
+| FCFS | 4.20 | 8.80 | 4.20 | 95.8% | 0.208 | 4 |
+| SJN | 2.60 | 7.20 | 2.60 | 95.8% | 0.208 | 4 |
+| SRTN | 1.80 | 6.40 | 0.60 | 95.8% | 0.208 | 6 |
+| Priority | 4.40 | 9.00 | 4.40 | 95.8% | 0.208 | 4 |
+| Round Robin (q=3) | 4.40 | 9.00 | 2.20 | 95.8% | 0.208 | 7 |
 
-In example A every process is already waiting at time 0, so there is nothing for SRTN to preempt:
-it produces exactly the same schedule as SJN. Example B is where they part, because P3 and P4
-arrive while P1 is still running.
+Four things these tables show:
 
-Three things these tables show:
-
-* **Response is not waiting.** In Round Robin the average waiting is the worst of the five (16.00 in
-  example A) while the average response is among the best (6.00), because a process gets the CPU
-  quickly but is then pushed back in the queue again and again. In FCFS, SJN and Priority, which
-  never interrupt, response equals waiting for every process.
-* **CPU utilization is 100% in both examples** because no process ever has to wait for work: the
-  arrivals and the bursts fill the timeline from 0 to the last completion. Type a gap, such as
-  arrivals 0 and 22 with nothing in between, and the figure drops.
-* **Round Robin switches the most.** Ten switches in example A against four for the others: every
-  quantum boundary is a switch, which is the price of the quick response it buys.
+* **Preemption is what separates SRTN from SJN.** In example A, SRTN gives P5 the CPU at time 14,
+  one unit after P4 started, because P5 needs only 3 units against P4's 6; P4 finishes afterwards
+  at 22. That interruption is worth 0.40 of average waiting (3.00 against 3.40). In example B it is
+  worth more: P4 arrives at 10 while P2 has 5 units left and takes over, and SRTN comes out at 1.80
+  against SJN's 2.60.
+* **Response is not waiting.** Round Robin in example A has the worst average waiting (5.40) and
+  the best average response (1.80): a process gets the CPU almost at once, then goes back in the
+  queue again and again. In FCFS, SJN and Priority, which never interrupt, response equals waiting
+  for every process.
+* **Priority can starve a short job.** In example A the short P3 (2 units) has the lowest priority,
+  so Priority runs it last, at 20 to 22, and its average waiting (4.80) is worse than SJN's.
+* **CPU utilization is 95.8% in example B and 100% in example A.** The 4.2% is the idle unit
+  between P1 finishing at 5 and the pair arriving at 6, and nothing else: both workloads otherwise
+  keep the CPU busy from 0 to the last completion.
 
 ## Assumptions
 
