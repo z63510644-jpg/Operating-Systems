@@ -49,7 +49,7 @@ in any browser: it is complete on its own, with no server and no internet connec
 | `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
 | `main.py` | the command line: prints the tables, writes the page | 96 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 955 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 970 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -61,8 +61,9 @@ server has to calculate in the browser to follow what you type; the numbers are 
   priority box is blank; nothing is calculated and the five algorithms at the top show a dash. Type
   your own numbers, or press **Load example A** or **Load example B**.
 * Type an arrival, a burst and a priority for each process; a burst must be a whole number of at
-  least 1, a priority is never assumed (a blank one is reported instead of silently counting as 0),
-  and a row with both the arrival and the burst empty is ignored.
+  least 1, a priority is never assumed (a blank one holds back only the Priority card, with a note
+  naming the row, and the other four algorithms still run), and a row with both the arrival and the
+  burst empty is ignored.
 * **+ Add process**, next to the process table, adds P4, then P5 and so on; the **×** on a row
   removes it, and **Clear all** goes back to the three blank rows.
 * The quantum box sets the Round Robin time quantum (3 by default).
