@@ -49,7 +49,7 @@ in any browser: it is complete on its own, with no server and no internet connec
 | `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
 | `main.py` | the command line: prints the tables, writes the page | 96 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 914 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 920 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -71,8 +71,9 @@ server has to calculate in the browser to follow what you type; the numbers are 
   box per algorithm, and inside each box everything that belongs to that algorithm - its six
   numbers (average waiting, turnaround and response, CPU use, throughput, context switches), its
   own Gantt row on the shared time axis, and its own per-process table. Every block in the Gantt
-  carries its own range (0-7, 7-11 and so on), and the axis drops to fewer numbers when the row is
-  narrow, so nothing overlaps on a phone.
+  carries its own range (0-7, 7-11 and so on) and is as wide as its own duration on that axis. The
+  axis starts at 0, ends on the last completion time of that run, and picks its own step so the
+  numbers stay readable, so nothing overlaps on a phone and no scale is fixed.
 * Every number, bar and Gantt block is drawn from the timeline the page computed a moment earlier.
   Nothing on the page is a stored picture.
 * Anything that cannot be scheduled is reported instead of drawn: an empty or zero burst, a
