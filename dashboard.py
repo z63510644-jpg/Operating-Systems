@@ -592,7 +592,10 @@ function readWorkload() {
 
     const arrival = wholeNumber(name + ": arrival time", arrivalText, errors);
     const burst = wholeNumber(name + ": burst time", burstText, errors);
-    const priority = priorityText === "" ? 0 : wholeNumber(name + ": priority", priorityText, errors);
+    // a priority is never assumed: a blank one would silently mean highest priority
+    const priority = priorityText === ""
+      ? (errors.push(name + ": priority is empty. Type a number, smaller means higher priority."), null)
+      : wholeNumber(name + ": priority", priorityText, errors);
     if (burst === 0) errors.push(name + ": burst time must be at least 1.");
     if (arrival !== null && burst !== null && priority !== null && burst > 0) {
       processes.push({ name, arrival, burst, priority });
