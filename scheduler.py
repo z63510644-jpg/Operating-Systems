@@ -1,11 +1,13 @@
 """
 scheduler.py
 ------------
-The three CPU scheduling algorithms of the project.
+The five CPU scheduling algorithms of the project.
 
-    FCFS  First Come First Serve  the process that arrives first runs first
-    SJN   Shortest Job Next       the shortest ready process runs next
-    RR    Round Robin             each process gets the CPU for one quantum
+    FCFS      First Come First Serve   the process that arrives first runs first
+    SJN       Shortest Job Next        the shortest ready process runs next
+    SRTN      Shortest Remaining Time  like SJN, but a shorter newcomer preempts
+    Priority  Priority                 the highest-priority ready process runs next
+    RR        Round Robin              each process gets the CPU for one quantum
 
 An algorithm takes a list of Process and returns a Result:
 
@@ -17,6 +19,11 @@ and the metrics are the textbook ones:
     completion  the time the process finished
     turnaround  completion - arrival
     waiting     turnaround - burst   (the time spent in the ready queue)
+
+A smaller priority number means a higher priority, and Priority is
+non-preemptive: once a process starts, it keeps the CPU to its completion.
+Ties always go to the earlier arrival, then to the order the processes were
+given in, so every run of the same input gives the same numbers.
 """
 
 from collections import deque
@@ -25,19 +32,22 @@ DEFAULT_QUANTUM = 3
 
 
 class Process:
-    """One process: a name, the time it arrives, and the CPU time it needs."""
+    """One process: a name, the time it arrives, the CPU time it needs, a priority."""
 
-    def __init__(self, name, arrival, burst):
+    def __init__(self, name, arrival, burst, priority=0):
         if arrival < 0:
             raise ValueError(f"{name}: the arrival time cannot be negative")
         if burst <= 0:
             raise ValueError(f"{name}: the burst time must be at least 1")
+        if priority < 0:
+            raise ValueError(f"{name}: the priority cannot be negative")
         self.name = name
         self.arrival = arrival
         self.burst = burst
+        self.priority = priority
 
     def __repr__(self):
-        return f"{self.name}(arrival={self.arrival}, burst={self.burst})"
+        return f"{self.name}(arrival={self.arrival}, burst={self.burst}, priority={self.priority})"
 
 
 class Result:
@@ -51,7 +61,7 @@ class Result:
 
     @property
     def label(self):
-        """FCFS, SJN, or RR (q=3)."""
+        """FCFS, SJN, SRTN, Priority, or RR (q=3)."""
         return self.algorithm if self.quantum is None else f"{self.algorithm} (q={self.quantum})"
 
     def average(self, metric):
@@ -66,6 +76,7 @@ def _row(p, start, completion):
         "name": p.name,
         "arrival": p.arrival,
         "burst": p.burst,
+        "priority": p.priority,
         "start": start,
         "completion": completion,
         "turnaround": turnaround,
@@ -79,12 +90,29 @@ def _in_input_order(rows, processes):
     return sorted(rows, key=lambda row: rank[row["name"]])
 
 
+def _merge(timeline):
+    """Join the neighbouring slices of one process into a single block."""
+    merged = []
+    for name, start, end in timeline:
+        if end <= start:
+            continue
+        if merged and merged[-1][0] == name and merged[-1][2] == start:
+            merged[-1] = (name, merged[-1][1], end)
+        else:
+            merged.append((name, start, end))
+    return merged
+
+
+def _by_arrival(processes):
+    """By arrival time; sorted() is stable, so equal arrivals keep their order."""
+    return sorted(processes, key=lambda p: p.arrival)
+
+
 def fcfs(processes):
     """First Come First Serve: run in order of arrival, each one to the end."""
     rows, timeline, time = [], [], 0
 
-    # sorted() is stable, so processes that arrive together keep their order
-    for p in sorted(processes, key=lambda p: p.arrival):
+    for p in _by_arrival(processes):
         if time < p.arrival:                        # nothing to run yet
             timeline.append((None, time, p.arrival))
             time = p.arrival
@@ -97,7 +125,7 @@ def fcfs(processes):
 
 def sjn(processes):
     """Shortest Job Next: always run the ready process with the smallest burst."""
-    pending = sorted(processes, key=lambda p: p.arrival)
+    pending = _by_arrival(processes)
     rows, timeline, time = [], [], 0
 
     while pending:
@@ -117,12 +145,77 @@ def sjn(processes):
     return Result("SJN", _in_input_order(rows, processes), timeline)
 
 
+def srtn(processes):
+    """Shortest Remaining Time Next: SJN that can be interrupted.
+
+    At every moment the ready process with the least time left runs, so a
+    newcomer with a shorter burst takes the CPU away from the running process.
+    """
+    pending = _by_arrival(processes)
+    left = {p.name: p.burst for p in processes}
+    first_start = {}
+    rows, timeline, time = [], [], 0
+
+    while len(rows) < len(processes):
+        ready = [p for p in pending if p.arrival <= time]
+        if not ready:                               # wait for the next arrival
+            timeline.append((None, time, pending[0].arrival))
+            time = pending[0].arrival
+            continue
+
+        # the least time left wins; a tie goes to the earlier arrival
+        p = min(ready, key=lambda p: (left[p.name], p.arrival))
+        first_start.setdefault(p.name, time)
+
+        # run until it finishes or a newcomer arrives that could take over
+        later = [q.arrival for q in pending if q.arrival > time]
+        stop = time + left[p.name]
+        if later:
+            stop = min(stop, min(later))
+
+        timeline.append((p.name, time, stop))
+        left[p.name] -= stop - time
+        time = stop
+
+        if left[p.name] == 0:
+            pending.remove(p)
+            rows.append(_row(p, first_start[p.name], time))
+
+    return Result("SRTN", _in_input_order(rows, processes), _merge(timeline))
+
+
+def priority_scheduling(processes):
+    """Priority: the ready process with the smallest priority number runs next.
+
+    A smaller number means a higher priority. It is not preemptive: once a
+    process starts, it keeps the CPU to its completion.
+    """
+    pending = _by_arrival(processes)
+    rows, timeline, time = [], [], 0
+
+    while pending:
+        ready = [p for p in pending if p.arrival <= time]
+        if not ready:                               # wait for the next arrival
+            timeline.append((None, time, pending[0].arrival))
+            time = pending[0].arrival
+            continue
+
+        # the best priority wins; a tie goes to the earlier arrival
+        p = min(ready, key=lambda p: (p.priority, p.arrival))
+        pending.remove(p)
+        rows.append(_row(p, time, time + p.burst))
+        timeline.append((p.name, time, time + p.burst))
+        time += p.burst
+
+    return Result("Priority", _in_input_order(rows, processes), timeline)
+
+
 def round_robin(processes, quantum=DEFAULT_QUANTUM):
     """Round Robin: one quantum each, then back to the end of the queue."""
     if quantum <= 0:
         raise ValueError("the time quantum must be at least 1")
 
-    order = sorted(processes, key=lambda p: p.arrival)
+    order = _by_arrival(processes)
     remaining = {p.name: p.burst for p in processes}
     first_start = {}
     rows, timeline = [], []
@@ -163,6 +256,16 @@ def round_robin(processes, quantum=DEFAULT_QUANTUM):
     return Result("RR", _in_input_order(rows, processes), timeline, quantum)
 
 
+ALGORITHMS = {
+    "fcfs": fcfs,
+    "sjn": sjn,
+    "srtn": srtn,
+    "priority": priority_scheduling,
+    "rr": round_robin,
+}
+
+
 def compare(processes, quantum=DEFAULT_QUANTUM):
-    """Run the three algorithms on the same processes."""
-    return [fcfs(processes), sjn(processes), round_robin(processes, quantum)]
+    """Run the five algorithms on the same processes."""
+    return [fcfs(processes), sjn(processes), srtn(processes),
+            priority_scheduling(processes), round_robin(processes, quantum)]
