@@ -195,10 +195,15 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .grow2.is-best .gname { color:var(--acc); }
 .track { position:relative; height:30px; border-radius:10px; background:rgba(15,23,42,.045);
          box-shadow:inset 0 1px 3px rgba(20,32,66,.07); overflow:hidden; }
-.seg { white-space:nowrap; position:absolute; top:0; height:30px; display:flex; align-items:center; justify-content:center;
+.seg { white-space:nowrap; position:absolute; top:0; height:30px;
        font-size:10px; font-weight:700; color:#fff; overflow:hidden; border-radius:8px; width:0;
+       font-variant-numeric:tabular-nums; letter-spacing:0;
        box-shadow:inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.22),
                   0 4px 10px -6px rgba(20,32,66,.45); }
+.seg .a0, .seg .a1, .seg .nm2 { position:absolute; top:50%; transform:translateY(-50%); }
+.seg .a0 { left:5px; }
+.seg .a1 { right:5px; }
+.seg .nm2 { left:50%; transform:translate(-50%,-50%); opacity:.96; }
 .seg.p1 { background:linear-gradient(180deg, color-mix(in srgb,var(--p1) 82%, #fff), var(--p1)); }
 .seg.p2 { background:linear-gradient(180deg, color-mix(in srgb,var(--p2) 82%, #fff), var(--p2)); }
 .seg.p3 { background:linear-gradient(180deg, color-mix(in srgb,var(--p3) 82%, #fff), var(--p3)); }
@@ -687,14 +692,17 @@ function drawAlgoCards(runs, best, colours) {
     const blocks = r.timeline.map((b) => {
       const left = (100 * b.start) / span, width = (100 * (b.end - b.start)) / span;
       const w = width.toFixed(3);
-      const nm = b.name === null ? "idle" : b.name;
+      const idle = b.name === null;
+      const nm = idle ? "idle" : b.name;
       const rg = `${b.start}-${b.end}`;
+      const title = `${nm}: ${b.start} to ${b.end}`;
       const colour = b.name === null ? "" : `background:${colours.get(b.name) || "var(--p1)"};`;
       const cls = b.name === null ? "seg idle" : "seg";
       const tint = b.name === null ? "var(--ink2)" : (colours.get(b.name) || "var(--p1)");
       return `<div class="${cls}" style="left:${left.toFixed(3)}%;${colour}" ` +
              `data-l="${left.toFixed(3)}" data-w="${w}" data-col="${esc(tint)}" ` +
-             `data-nm="${esc(nm)}" data-rg="${rg}" title="${esc(nm)}: ${b.start} to ${b.end}"></div>`;
+             `data-nm="${esc(nm)}" data-rg="${rg}" data-s0="${b.start}" data-s1="${b.end}" ` +
+             `data-idle="${idle ? 1 : 0}" title="${esc(title)}"></div>`;
     }).join("");
 
     const rows = r.rows.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.arrival}</td>
@@ -737,33 +745,59 @@ function drawAlgoCards(runs, best, colours) {
   grow(cardsEl);
 }
 
-/* There is no ruler, and no text inside the blocks: every block's from-to sits above
-   the block, in that process's colour, and the block itself stays empty. Labels are
-   packed into rows from the width the chart actually got, so two of them can never
-   touch at any window size. */
+/* Each block carries its own three pieces: the start number at its left edge, the name
+   in the middle, the end number at its right edge. When a block is too narrow for all
+   three, the numbers lift to the row above it - still at its own edges - and the name
+   lifts too if it no longer fits. Lifted pieces are packed into rows from the width the
+   chart actually got, so two of them can never touch at any window size. */
+let measureCtx = null;
+function textWidth(text, font) {
+  if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+
 function labelGantts() {
   cardsEl.querySelectorAll(".gwrap").forEach((wrap) => {
     const track = wrap.querySelector(".track");
     const lane = wrap.querySelector(".glane");
     const px = track.getBoundingClientRect().width;
+    const segs = Array.from(track.querySelectorAll(".seg"));
+    if (!segs.length || !px) { wrap.style.paddingTop = "0px"; lane.style.height = "0px"; lane.innerHTML = ""; return; }
 
-    const items = [];
-    track.querySelectorAll(".seg").forEach((seg) => {
-      if (seg.textContent) seg.textContent = "";
+    const style = getComputedStyle(segs[0]);
+    const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const lifted = [];
+
+    segs.forEach((seg) => {
       const width = (px * Number(seg.dataset.w)) / 100;
       const left = (px * Number(seg.dataset.l)) / 100;
-      const text = `${seg.dataset.nm} ${seg.dataset.rg}`;
-      const w = text.length * 5.9 + 8;
-      items.push({
-        text, col: seg.dataset.col, w,
-        x: Math.min(Math.max(left + width / 2 - w / 2, 0), Math.max(px - w, 0)),
-      });
+      const nm = seg.dataset.nm, s0 = seg.dataset.s0, s1 = seg.dataset.s1;
+      const col = seg.dataset.col;
+      const wn = textWidth(nm, font), w0 = textWidth(s0, font), w1 = textWidth(s1, font);
+      seg.innerHTML = "";
+      if (width >= wn + w0 + w1 + 18) {
+        seg.innerHTML = `<span class="a0">${esc(s0)}</span><span class="nm2">${esc(nm)}</span>` +
+                        `<span class="a1">${esc(s1)}</span>`;
+        return;
+      }
+      // too narrow for all three: the numbers go above the block, at its own edges, and
+      // start numbers and end numbers keep to their own row so a shared edge stays readable
+      lifted.push({ text: s0, w: w0, x: left + 2, col, want: 0 });
+      lifted.push({ text: s1, w: w1, x: left + width - w1 - 2, col, want: 1 });
+      if (width >= wn + 8) seg.innerHTML = `<span class="nm2">${esc(nm)}</span>`;
+      else lifted.push({ text: nm, w: wn, x: left + width / 2 - wn / 2, col, want: 2 });
     });
 
+    lifted.sort((a, b) => a.x - b.x || a.want - b.want);
     const rows = [];
-    const placed = items.map((item) => {
-      let row = rows.findIndex((right) => item.x > right + 6);
-      if (row < 0) { row = rows.length; rows.push(-1e9); }
+    const placed = lifted.map((item) => {
+      let row = item.want;
+      for (; row < rows.length; row++) if (item.x >= rows[row] + 3) break;
+      if (row >= rows.length) {
+        while (rows.length < row) rows.push(-1e9);
+        rows.push(-1e9);
+      }
       rows[row] = item.x + item.w;
       return { ...item, row };
     });
@@ -835,8 +869,8 @@ algosEl.addEventListener("click", (event) => {
   card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
 });
 
-/* A narrower window means the labels above the blocks need more rows, so they are
-   re-packed from the new width. */
+/* A narrower window means more of the block labels have to lift, and the lifted ones
+   need more rows, so everything is re-measured and re-packed from the new width. */
 let relabelTimer = 0;
 window.addEventListener("resize", () => {
   window.clearTimeout(relabelTimer);
