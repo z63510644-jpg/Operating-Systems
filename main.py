@@ -20,33 +20,39 @@ import dashboard
 import examples
 from scheduler import ALGORITHMS, DEFAULT_QUANTUM, compare
 
-LINE = "=" * 84
+LINE = "=" * 92
 
 
 def print_result(result):
     """One algorithm: the metrics table, the averages and the Gantt chart."""
     print(f"\n--- {result.label} " + "-" * (78 - len(result.label)))
     print(f"{'Process':8s}{'Arrival':>9s}{'Burst':>7s}{'Priority':>10s}{'Start':>7s}"
-          f"{'Completion':>12s}{'Turnaround':>12s}{'Waiting':>9s}")
+          f"{'Completion':>12s}{'Turnaround':>12s}{'Waiting':>9s}{'Response':>10s}")
     for row in result.rows:
         print(f"{row['name']:8s}{row['arrival']:>9d}{row['burst']:>7d}{row['priority']:>10d}"
               f"{row['start']:>7d}{row['completion']:>12d}{row['turnaround']:>12d}"
-              f"{row['waiting']:>9d}")
+              f"{row['waiting']:>9d}{row['response']:>10d}")
     print(f"{'average':8s}{'':9s}{'':7s}{'':10s}{'':7s}{'':12s}"
-          f"{result.average('turnaround'):>12.2f}{result.average('waiting'):>9.2f}")
+          f"{result.average('turnaround'):>12.2f}{result.average('waiting'):>9.2f}"
+          f"{result.average('response'):>10.2f}")
     print("Gantt: " + " ".join(
         f"[idle {start}-{end}]" if name is None else f"[{name} {start}-{end}]"
         for name, start, end in result.timeline))
 
 
 def print_comparison(results):
-    """The comparison the project asks for: waiting and turnaround, averaged."""
-    print(f"\n{'-' * 84}")
-    print(f"{'Algorithm':16s}{'Average waiting':>18s}{'Average turnaround':>20s}")
+    """The comparison: the averages, plus what the timeline says about the CPU."""
+    print(f"\n{'-' * 92}")
+    print(f"{'Algorithm':16s}{'Average waiting':>18s}{'Average turnaround':>20s}"
+          f"{'Average response':>18s}{'CPU use':>10s}{'Throughput':>12s}{'Switches':>10s}")
     for result in results:
         print(f"{result.label:16s}{result.average('waiting'):>18.2f}"
-              f"{result.average('turnaround'):>20.2f}")
-    print(f"{'-' * 84}")
+              f"{result.average('turnaround'):>20.2f}{result.average('response'):>18.2f}"
+              f"{100 * result.cpu_utilization:>9.1f}%{result.throughput:>12.3f}"
+              f"{result.context_switches:>10d}")
+    print(f"{'-' * 92}")
+    print(" CPU use is busy time over the whole span, throughput is processes per time unit,")
+    print(" and a context switch is counted each time the CPU starts a run.")
 
 
 def run_example(key, quantum, only):
