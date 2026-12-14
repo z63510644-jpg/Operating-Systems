@@ -3,10 +3,10 @@ main.py
 -------
 Run the simulator from the command line.
 
-    python main.py                  both examples, all three algorithms
-    python main.py --dataset B      one example
-    python main.py --algorithm rr   one algorithm
-    python main.py --quantum 4      another Round Robin time quantum
+    python main.py                     both examples, all five algorithms
+    python main.py --dataset B         one example
+    python main.py --algorithm srtn    one algorithm
+    python main.py --quantum 4         another Round Robin time quantum
 
 For each example it prints the metrics table, the averages and the Gantt chart
 of every algorithm, then the comparison table, and at the end it writes
@@ -18,20 +18,21 @@ import os
 
 import dashboard
 import examples
-from scheduler import DEFAULT_QUANTUM, compare
+from scheduler import ALGORITHMS, DEFAULT_QUANTUM, compare
 
-LINE = "=" * 76
+LINE = "=" * 84
 
 
 def print_result(result):
     """One algorithm: the metrics table, the averages and the Gantt chart."""
-    print(f"\n--- {result.label} " + "-" * (70 - len(result.label)))
-    print(f"{'Process':8s}{'Arrival':>9s}{'Burst':>7s}{'Start':>7s}{'Completion':>12s}"
-          f"{'Turnaround':>12s}{'Waiting':>9s}")
+    print(f"\n--- {result.label} " + "-" * (78 - len(result.label)))
+    print(f"{'Process':8s}{'Arrival':>9s}{'Burst':>7s}{'Priority':>10s}{'Start':>7s}"
+          f"{'Completion':>12s}{'Turnaround':>12s}{'Waiting':>9s}")
     for row in result.rows:
-        print(f"{row['name']:8s}{row['arrival']:>9d}{row['burst']:>7d}{row['start']:>7d}"
-              f"{row['completion']:>12d}{row['turnaround']:>12d}{row['waiting']:>9d}")
-    print(f"{'average':8s}{'':9s}{'':7s}{'':7s}{'':12s}"
+        print(f"{row['name']:8s}{row['arrival']:>9d}{row['burst']:>7d}{row['priority']:>10d}"
+              f"{row['start']:>7d}{row['completion']:>12d}{row['turnaround']:>12d}"
+              f"{row['waiting']:>9d}")
+    print(f"{'average':8s}{'':9s}{'':7s}{'':10s}{'':7s}{'':12s}"
           f"{result.average('turnaround'):>12.2f}{result.average('waiting'):>9.2f}")
     print("Gantt: " + " ".join(
         f"[idle {start}-{end}]" if name is None else f"[{name} {start}-{end}]"
@@ -40,12 +41,12 @@ def print_result(result):
 
 def print_comparison(results):
     """The comparison the project asks for: waiting and turnaround, averaged."""
-    print(f"\n{'-' * 76}")
+    print(f"\n{'-' * 84}")
     print(f"{'Algorithm':16s}{'Average waiting':>18s}{'Average turnaround':>20s}")
     for result in results:
         print(f"{result.label:16s}{result.average('waiting'):>18.2f}"
               f"{result.average('turnaround'):>20.2f}")
-    print(f"{'-' * 76}")
+    print(f"{'-' * 84}")
 
 
 def run_example(key, quantum, only):
@@ -67,10 +68,11 @@ def run_example(key, quantum, only):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Simulate FCFS, SJN and Round Robin CPU scheduling.")
+    parser = argparse.ArgumentParser(
+        description="Simulate FCFS, SJN, SRTN, Priority and Round Robin CPU scheduling.")
     parser.add_argument("--dataset", default="all", choices=list(examples.EXAMPLES) + ["all"],
                         help="which example to run (default: all)")
-    parser.add_argument("--algorithm", default="all", choices=["fcfs", "sjn", "rr", "all"],
+    parser.add_argument("--algorithm", default="all", choices=list(ALGORITHMS) + ["all"],
                         help="run a single algorithm (default: all)")
     parser.add_argument("--quantum", type=int, default=DEFAULT_QUANTUM,
                         help="Round Robin time quantum (default: %(default)s)")
