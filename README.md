@@ -49,7 +49,7 @@ in any browser: it is complete on its own, with no server and no internet connec
 | `scheduler.py` | `Process`, `Result` and the five algorithms | 303 |
 | `examples.py` | the two example workloads | 34 |
 | `main.py` | the command line: prints the tables, writes the page | 96 |
-| `dashboard.py` | builds the page: the CSS, the HTML and the script | 936 |
+| `dashboard.py` | builds the page: the CSS, the HTML and the script | 947 |
 
 The page repeats the same five rules in JavaScript inside `dashboard.py`, because a page with no
 server has to calculate in the browser to follow what you type; the numbers are the same as
@@ -75,9 +75,9 @@ server has to calculate in the browser to follow what you type; the numbers are 
   the end time against its right edge, all taken from that algorithm's own timeline. A gap in the CPU
   is a grey block laid out the same way, with the word idle in the middle and its own two numbers. A block is
   exactly as wide as its own duration on the run's scale and the blocks sit edge to edge. When a
-  block is too narrow for all three, its numbers lift to the row above it, still against its own
-  edges, start numbers and end numbers on separate rows in the process's colour, so nothing is
-  dropped and two blocks' numbers can never collide on a phone.
+  block is too narrow for all three, its numbers lift to the row above it in the process's colour:
+  as two edge numbers when they still fit apart, or as one compact label (idle 0-1, P1 1-3) when
+  they do not, so nothing is dropped and two blocks' labels can never collide on a phone.
 * Every number, bar and Gantt block is drawn from the timeline the page computed a moment earlier.
   Nothing on the page is a stored picture.
 * Anything that cannot be scheduled is reported instead of drawn: an empty or zero burst, a
