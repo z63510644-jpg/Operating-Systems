@@ -220,6 +220,10 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .tbl.metrics th .abbr { display:none; }
 
 /* states */
+.card.pending h2 { color:var(--ink2); }
+.card.pending .hint { margin:8px 0 0; font-size:12.5px; color:var(--ink2); line-height:1.55; }
+.algo.is-pending { opacity:.6; }
+.algo.is-pending .val { color:var(--ink2); }
 .card.warning { background:rgba(255,244,244,.8); border:1px solid rgba(246,213,214,.9); box-shadow:none; }
 .card.warning h2 { color:var(--red); font-size:14px; }
 .card.warning ul { margin:8px 0 0; padding-left:20px; font-size:12.5px; color:#8a1f24; }
@@ -576,7 +580,7 @@ function wholeNumber(what, text, errors) {
 
 /* What the user typed, as a process list, plus everything wrong with it. */
 function readWorkload() {
-  const processes = [], errors = [], names = new Set();
+  const processes = [], errors = [], names = new Set(), priorityNotes = [];
   let used = 0;
 
   Array.from(rowsBody.querySelectorAll("tr")).forEach((tr, i) => {
@@ -592,12 +596,12 @@ function readWorkload() {
 
     const arrival = wholeNumber(name + ": arrival time", arrivalText, errors);
     const burst = wholeNumber(name + ": burst time", burstText, errors);
-    // a priority is never assumed: a blank one would silently mean highest priority
+    // a priority is never assumed: a blank one holds back only the Priority card
     const priority = priorityText === ""
-      ? (errors.push(name + ": priority is empty. Type a number, smaller means higher priority."), null)
+      ? (priorityNotes.push(name + ": priority is empty. Type a number, smaller means higher priority."), null)
       : wholeNumber(name + ": priority", priorityText, errors);
     if (burst === 0) errors.push(name + ": burst time must be at least 1.");
-    if (arrival !== null && burst !== null && priority !== null && burst > 0) {
+    if (arrival !== null && burst !== null && burst > 0) {
       processes.push({ name, arrival, burst, priority });
     }
   });
@@ -610,28 +614,27 @@ function readWorkload() {
     quantum = Number(text);
   }
 
-  return { processes, quantum, errors, empty: used === 0 };
+  return { processes, quantum, errors, priorityNotes, empty: used === 0 };
 }
 
 /* ---------- the strip: the five algorithms, each with its average waiting ---------- */
-function drawStrip(runs, best) {
-  const buttons = Array.from(algosEl.querySelectorAll(".algo"));
-  if (buttons.length !== runs.length) {
-    algosEl.innerHTML = runs.map((r) => `
+function drawStrip(runs, best, pending) {
+  const items = runs.slice();
+  if (pending) items.splice(3, 0, null);           // the Priority slot, with no numbers yet
+  algosEl.innerHTML = items.map((r) => r === null ? `
+      <button class="algo is-pending" data-a="Priority" data-key="Priority" type="button">
+        <span class="nm"><i class="dot"></i>Priority</span>
+        <span class="val">&mdash;</span>
+        <span class="unit">needs priority</span>
+      </button>` : `
       <button class="algo" data-a="${esc(r.algorithm)}" data-key="${esc(label(r))}" type="button">
         <span class="nm"><i class="dot"></i>${esc(label(r))}</span>
-        <span class="val"></span>
+        <span class="val">${average(r, "waiting").toFixed(2)}</span>
         <span class="unit">avg wait</span>
       </button>`).join("");
-  }
-  // the tiles stay put; only their numbers and marks change, so typing never re-animates them
-  Array.from(algosEl.querySelectorAll(".algo")).forEach((button, i) => {
-    const r = runs[i];
-    button.dataset.a = r.algorithm;
-    button.dataset.key = label(r);
-    button.querySelector(".val").textContent = average(r, "waiting").toFixed(2);
-    button.classList.toggle("is-best", r === best);
-    button.classList.toggle("is-on", label(r) === selected);
+  Array.from(algosEl.querySelectorAll(".algo")).forEach((button) => {
+    button.classList.toggle("is-best", !!best && button.dataset.key === label(best));
+    button.classList.toggle("is-on", button.dataset.key === selected);
   });
 }
 
@@ -688,10 +691,10 @@ function drawCompare(runs, best, worst) {
 }
 
 /* ---------- one card per algorithm: its numbers, its Gantt, its table ---------- */
-function drawAlgoCards(runs, best, colours) {
+function drawAlgoCards(runs, best, colours, priorityNotes) {
   const span = Math.max(...runs.map((r) => r.timeline[r.timeline.length - 1].end), 1);
 
-  cardsEl.innerHTML = runs.map((r) => {
+  const cards = runs.map((r) => {
     const blocks = r.timeline.map((b) => {
       // both edges come from the block's own times, and the width is the distance between
       // the two rounded edges, so neighbouring blocks share an edge exactly and a chart
@@ -748,7 +751,14 @@ function drawAlgoCards(runs, best, colours) {
           <td>${average(r, "response").toFixed(2)}</td></tr></tfoot>
       </table></div>
     </section>`;
-  }).join("");
+  });
+  if (priorityNotes) {
+    cards.splice(3, 0, `<section class="card pending" data-key="Priority">
+      <div class="acard-head"><h2><i class="dot"></i>Priority</h2></div>
+      <p class="hint">${priorityNotes.map((n) => esc(n)).join("<br>")}</p>
+    </section>`);
+  }
+  cardsEl.innerHTML = cards.join("");
   labelGantts();
   grow(cardsEl);
 }
@@ -862,7 +872,12 @@ function render() {
   document.getElementById("foot").hidden = false;
   board.classList.remove("is-empty");
   [compareEl, cardsEl].forEach((el) => { el.hidden = false; });
-  const runs = compare(workload.processes, workload.quantum);
+  const ps = workload.processes, q = workload.quantum;
+  const pending = workload.priorityNotes.length > 0;
+  // a missing priority holds back only the one algorithm that needs it
+  const runs = pending
+    ? [fcfs(ps), sjn(ps), srtn(ps), roundRobin(ps, q)]
+    : compare(ps, q);
   const best = runs.reduce((a, b) => (average(b, "waiting") < average(a, "waiting") ? b : a));
   const worst = runs.reduce((a, b) => (average(b, "waiting") > average(a, "waiting") ? b : a));
   const colours = new Map(workload.processes.map((p, i) => [p.name, PALETTE[i % PALETTE.length]]));
@@ -870,9 +885,9 @@ function render() {
   if (!selected || !runs.some((r) => label(r) === selected)) selected = label(best);
 
   lastRuns = runs;
-  drawStrip(runs, best);
+  drawStrip(runs, best, pending);
   drawCompare(runs, best, worst);
-  drawAlgoCards(runs, best, colours);
+  drawAlgoCards(runs, best, colours, pending ? workload.priorityNotes : null);
 }
 
 /* A press on one algorithm jumps to that algorithm's own card. */
