@@ -181,17 +181,15 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
 .stat { display:flex; flex-direction:column; gap:1px; }
 .stat b { font-size:14.5px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
 .stat span { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink2); font-weight:600; }
-.ruler.solo { display:block; margin:16px 0 6px; }
-.ruler.solo .rtrack { display:block; width:100%; }
 .algocard .track, .algocard .seg { height:32px; }
 .algocard .mwrap { margin-top:14px; }
 
-/* the Gantt charts */
-.ruler, .grow2 { display:grid; grid-template-columns:122px 1fr; gap:14px; align-items:center; }
-.ruler { margin-bottom:6px; }
-.rtrack { position:relative; height:14px; }
-.tick { position:absolute; top:0; transform:translateX(-50%); font-size:10px; color:var(--ink2);
-        font-variant-numeric:tabular-nums; }
+/* the Gantt charts: no ruler at all, every block carries its own from-to */
+.grow2 { display:grid; grid-template-columns:122px 1fr; gap:14px; align-items:center; }
+.gwrap { position:relative; }
+.glane { position:absolute; left:0; right:0; top:0; height:0; }
+.glane span { position:absolute; white-space:nowrap; font-size:10px; font-weight:700;
+              font-variant-numeric:tabular-nums; letter-spacing:0; }
 .grow2 { margin:5px 0; }
 .gname { font-size:11.5px; font-weight:600; transition:color .2s ease; }
 .grow2.is-best .gname { color:var(--acc); }
@@ -202,6 +200,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
        box-shadow:inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.22),
                   0 4px 10px -6px rgba(20,32,66,.45); }
 .seg.two { flex-direction:column; gap:0; line-height:1.05; }
+.seg.rgonly { font-size:9px; }
 .seg .sn { font-size:10px; white-space:nowrap; }
 .seg .sr { font-size:8.5px; font-weight:600; opacity:.94; letter-spacing:0; white-space:nowrap; }
 .seg.p1 { background:linear-gradient(180deg, color-mix(in srgb,var(--p1) 82%, #fff), var(--p1)); }
@@ -257,7 +256,7 @@ h1 { margin:7px 0 0; font-size:33px; line-height:1.05; letter-spacing:-.035em; f
   .card { padding:15px 15px 16px; border-radius:22px; }
   .cardhead { flex-wrap:wrap; gap:10px; }
   .headtools { width:100%; justify-content:flex-start; }
-  .ruler, .grow2 { grid-template-columns:62px 1fr; gap:9px; }
+  .grow2 { grid-template-columns:62px 1fr; gap:9px; }
   .crow { grid-template-columns:64px 1fr 58px; gap:9px; }
   .cn { font-size:11px; }
   .tbl.metrics { font-size:11px; }
@@ -698,7 +697,9 @@ function drawAlgoCards(runs, best, colours) {
       const rg = `${b.start}-${b.end}`;
       const colour = b.name === null ? "" : `background:${colours.get(b.name) || "var(--p1)"};`;
       const cls = b.name === null ? "seg idle" : "seg";
-      return `<div class="${cls}" style="left:${left.toFixed(3)}%;${colour}" data-w="${w}" ` +
+      const tint = b.name === null ? "var(--ink2)" : (colours.get(b.name) || "var(--p1)");
+      return `<div class="${cls}" style="left:${left.toFixed(3)}%;${colour}" ` +
+             `data-l="${left.toFixed(3)}" data-w="${w}" data-col="${esc(tint)}" ` +
              `data-nm="${esc(nm)}" data-rg="${rg}" title="${esc(nm)}: ${b.start} to ${b.end}"></div>`;
     }).join("");
 
@@ -720,8 +721,7 @@ function drawAlgoCards(runs, best, colours) {
           <span class="stat"><b>${contextSwitches(r)}</b><span>switches</span></span>
         </div>
       </div>
-      <div class="ruler solo"><span class="rtrack" data-span="${span}"></span></div>
-      <div class="track">${blocks}</div>
+      <div class="gwrap"><div class="glane"></div><div class="track">${blocks}</div></div>
       <div class="mwrap"><table class="tbl metrics">
         <thead><tr><th>Process</th>
           <th><span class="full">Arrival</span><span class="abbr">Arr</span></th>
@@ -743,56 +743,52 @@ function drawAlgoCards(runs, best, colours) {
   grow(cardsEl);
 }
 
-/* The axis and the labels are written from the width the Gantt actually got, so a phone
-   gets fewer numbers on the axis instead of overlapping ones, and a block only shows the
-   text that fits in it. */
-function ticksFor(span, px) {
-  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
-  let step = steps[steps.length - 1];
-  for (const candidate of steps) {
-    const labels = Math.floor(span / candidate) + 2;   // + the 0 and the last completion
-    if ((px * candidate) / span >= 42 && labels <= 13) { step = candidate; break; }
-  }
-  // the axis always ends on the last completion time of the chart, whatever the step
-  const marks = [];
-  for (let t = 0; t < span; t += step) marks.push(t);
-  if (marks.length > 1 && span - marks[marks.length - 1] < step * 0.6) marks.pop();
-  marks.push(span);
-
-  let out = "";
-  marks.forEach((t, i) => {
-    const at = (100 * t) / span;
-    let style;
-    if (i === 0) style = "left:0";
-    else if (i === marks.length - 1) style = `left:${at}%;transform:translateX(-100%)`;
-    else style = `left:${at}%;transform:translateX(-50%)`;
-    out += `<span class="tick" style="${style}">${t}</span>`;
-  });
-  return out;
-}
-
+/* There is no ruler. Every block carries its own from-to, written from the width the
+   block actually got: the full label inside when there is room, the range alone in a
+   narrow block, and a label in the lane above the track when even the range will not
+   fit. Lane labels are packed into rows so two of them can never touch. */
 function labelGantts() {
-  cardsEl.querySelectorAll(".rtrack[data-span]").forEach((track) => {
-    const span = Number(track.dataset.span) || 1;
-    track.innerHTML = ticksFor(span, track.getBoundingClientRect().width);
-  });
-  cardsEl.querySelectorAll(".track").forEach((track) => {
+  cardsEl.querySelectorAll(".gwrap").forEach((wrap) => {
+    const track = wrap.querySelector(".track");
+    const lane = wrap.querySelector(".glane");
     const px = track.getBoundingClientRect().width;
+    const outside = [];
     track.querySelectorAll(".seg").forEach((seg) => {
       const width = (px * Number(seg.dataset.w)) / 100;
+      const left = (px * Number(seg.dataset.l)) / 100;
       const nm = seg.dataset.nm, rg = seg.dataset.rg;
-      seg.classList.remove("two");
-      if (width >= 48) {
+      seg.classList.remove("two", "rgonly");
+      if (width >= 56) {
         seg.textContent = `${nm} ${rg}`;
-      } else if (width >= 22) {
-        seg.innerHTML = `<span class="sn">${esc(nm)}</span><span class="sr">${rg}</span>`;
+      } else if (width >= 32) {
+        seg.innerHTML = `<span class="sn">${esc(nm)}</span><span class="sr">${esc(rg)}</span>`;
         seg.classList.add("two");
-      } else if (width >= 14) {
+      } else if (width >= 26) {
         seg.textContent = rg;
+        seg.classList.add("rgonly");
       } else {
         seg.textContent = "";
+        outside.push({ cx: left + width / 2, text: `${nm} ${rg}`, col: seg.dataset.col });
       }
     });
+
+    // pack the outside labels into rows, top row first, so no two can overlap
+    const rows = [];
+    const placed = outside.map((item) => {
+      const w = item.text.length * 5.9 + 8;
+      let row = rows.findIndex((right) => item.cx - w / 2 > right + 6);
+      if (row < 0) { row = rows.length; rows.push(-1e9); }
+      rows[row] = item.cx + w / 2;
+      return { ...item, w, row };
+    });
+    const rowCount = rows.length;
+    wrap.style.paddingTop = rowCount ? `${rowCount * 13 + 5}px` : "0px";
+    lane.style.height = rowCount ? `${rowCount * 13}px` : "0px";
+    lane.innerHTML = placed.map((item) => {
+      const at = Math.min(Math.max(item.cx - item.w / 2, 0), Math.max(px - item.w, 0));
+      return `<span style="left:${at.toFixed(1)}px;top:${item.row * 13}px;color:${item.col}">` +
+             `${esc(item.text)}</span>`;
+    }).join("");
   });
 }
 
@@ -854,7 +850,8 @@ algosEl.addEventListener("click", (event) => {
   card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
 });
 
-/* A narrower window means fewer axis numbers and shorter block labels. */
+/* A narrower window means shorter block labels, or a lane label when even the range
+   will not fit inside the block. */
 let relabelTimer = 0;
 window.addEventListener("resize", () => {
   window.clearTimeout(relabelTimer);
